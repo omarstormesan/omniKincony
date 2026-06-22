@@ -326,7 +326,7 @@ def init_device_ids(timeout_ms=200):
         else:
             print("  {} NOT FOUND at any factory default".format(name))
 
-def scan_bus(start=0, end=32):
+def scan_bus(start=1, end=32):
     """Scan Modbus bus for responding devices."""
     uart = modbus_master.get_uart()
     if not uart:
@@ -414,21 +414,42 @@ def change_slave_id(uart, current_id, new_id, sensor_type="dissolved_oxygen"):
             return True
         return False
     else:
-        id_regs = [0x3000, 0x07D0, 0x0000, 0x1000]
+        # 0x0000 removed: on several O2 probes this is a factory-reset register;
+        # writing any value resets the sensor to slave ID 0.
+        id_regs = [0x3000, 0x07D0, 0x1000]
         candidates = [current_id] if current_id != 0 else [1, 2, 3, 0]
 
-        # Diagnóstico: leer registros candidatos en current_id para encontrar el registro real del ID
-        if current_id == 0:
-            print("O2 diagnóstico: leyendo registros en ID=0...")
-            for dreg in [0x3000, 0x07D0, 0x0000, 0x1000, 0x0002, 0x1E00, 0x2000]:
-                while uart.any():
-                    uart.read(uart.any())
-                ddata = _read_registers(uart, 0, dreg, 2, timeout_ms=500)
-                if ddata and len(ddata) >= 2:
-                    val = struct.unpack(">H", ddata[:2])[0]
-                    print("  reg=0x{:04X} -> {}".format(dreg, val))
+        # Diagnóstico: encontrar el registro y formato de almacenamiento del slave ID.
+        # Algunos sensores usan el byte alto del registro (val = id << 8, e.g. ID3 -> 768 = 0x0300).
+        diag_regs = [0x3000, 0x07D0, 0x1000, 0x0002, 0x1E00, 0x2000]
+        src_label = str(current_id) if current_id != 0 else "broadcast(0)"
+        print("O2 diag: leyendo registros de ID en slave {}...".format(src_label))
+        id_reg_match = None
+        id_reg_shifted = False  # True si ID se almacena en el byte alto (val = id << 8)
+        for dreg in diag_regs:
+            while uart.any():
+                uart.read(uart.any())
+            ddata = _read_registers(uart, current_id, dreg, 2, timeout_ms=500)
+            if ddata and len(ddata) >= 2:
+                val = struct.unpack(">H", ddata[:2])[0]
+                direct  = (current_id != 0 and val == current_id)
+                shifted = (current_id != 0 and (val >> 8) == current_id and (val & 0xFF) == 0)
+                if direct:
+                    hit = " <-- ID reg!"
+                elif shifted:
+                    hit = " <-- ID reg! (byte alto, val=id<<8)"
                 else:
-                    print("  reg=0x{:04X} -> sin respuesta".format(dreg))
+                    hit = ""
+                print("  reg=0x{:04X} -> {}{}".format(dreg, val, hit))
+                if (direct or shifted) and id_reg_match is None:
+                    id_reg_match = dreg
+                    id_reg_shifted = shifted
+            else:
+                print("  reg=0x{:04X} -> sin respuesta".format(dreg))
+        if id_reg_match is not None:
+            print("O2 diag: ID en 0x{:04X}{}".format(
+                id_reg_match, " (byte alto)" if id_reg_shifted else ""))
+            id_regs = [id_reg_match] + [r for r in id_regs if r != id_reg_match]
 
         for try_id in candidates:
             # Para IDs normales: verificar que el sensor responde ahí antes de intentar cambio
@@ -441,11 +462,13 @@ def change_slave_id(uart, current_id, new_id, sensor_type="dissolved_oxygen"):
             wait = 1000 if try_id != 0 else 1800
 
             for reg in id_regs:
+                # Si el registro almacena el ID en el byte alto, escribir new_id << 8
+                write_val = (new_id << 8) if (reg == id_reg_match and id_reg_shifted) else new_id
                 while uart.any():
                     uart.read(uart.any())
 
                 # FC 0x06
-                frame = struct.pack(">BBHH", try_id, 0x06, reg, new_id)
+                frame = struct.pack(">BBHH", try_id, 0x06, reg, write_val)
                 crc = _crc16(frame)
                 frame += struct.pack("<H", crc)
                 uart.write(frame)
@@ -453,7 +476,7 @@ def change_slave_id(uart, current_id, new_id, sensor_type="dissolved_oxygen"):
                 while uart.any():
                     uart.read(uart.any())
                 # Verificar en new_id con múltiples registros
-                for vreg in [0x2000, 0x0000, 0x0016, 0x1000]:
+                for vreg in [0x2000, 0x0016, 0x1000]:
                     resp_data = _read_registers(uart, new_id, vreg, 2, timeout_ms=600)
                     if resp_data is not None:
                         print("O2 ID {} -> {} FC06 reg=0x{:04X} vreg=0x{:04X} src={}".format(current_id, new_id, reg, vreg, try_id))
@@ -462,7 +485,7 @@ def change_slave_id(uart, current_id, new_id, sensor_type="dissolved_oxygen"):
                 # FC 0x10
                 while uart.any():
                     uart.read(uart.any())
-                data = struct.pack(">H", new_id)
+                data = struct.pack(">H", write_val)
                 frame = struct.pack(">BBHHB", try_id, 0x10, reg, 1, 2) + data
                 crc = _crc16(frame)
                 frame += struct.pack("<H", crc)
@@ -470,7 +493,7 @@ def change_slave_id(uart, current_id, new_id, sensor_type="dissolved_oxygen"):
                 time.sleep_ms(wait)
                 while uart.any():
                     uart.read(uart.any())
-                for vreg in [0x2000, 0x0000, 0x0016, 0x1000]:
+                for vreg in [0x2000, 0x0016, 0x1000]:
                     resp_data = _read_registers(uart, new_id, vreg, 2, timeout_ms=600)
                     if resp_data is not None:
                         print("O2 ID {} -> {} FC10 reg=0x{:04X} vreg=0x{:04X} src={}".format(current_id, new_id, reg, vreg, try_id))
