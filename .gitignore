@@ -1,0 +1,13 @@
+# Configuración del dispositivo (puede contener IPs y credenciales MQTT)
+device_config.json
+crashlog.json
+
+# Caché Python
+__pycache__/
+*.pyc
+
+# Simulador
+sim/__pycache__/
+
+# PDFs compilados (fuentes .tex están incluidas)
+_contexto/*.pdf

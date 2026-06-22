@@ -1,0 +1,346 @@
+\documentclass[11pt,a4paper]{article}
+
+% ---------- Codificacion e idioma ----------
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[spanish,es-tabla,es-noindentfirst]{babel}
+\usepackage{lmodern}
+\usepackage{textcomp}
+
+% ---------- Tipografia y layout ----------
+\usepackage[sc]{mathpazo}          % Palatino para texto
+\linespread{1.08}
+\usepackage[scaled]{beramono}      % Mono legible para listings
+\usepackage{microtype}
+\usepackage[a4paper,margin=2.2cm,headheight=14pt]{geometry}
+\usepackage{parskip}
+\usepackage{enumitem}
+\setlist{nosep,leftmargin=1.2em}
+
+% ---------- Color ----------
+\usepackage{xcolor}
+\definecolor{primary}{HTML}{0B4F6C}    % azul oscuro
+\definecolor{accent}{HTML}{F59E0B}     % ambar (tema placa A2)
+\definecolor{soft}{HTML}{F4F4F5}
+\definecolor{rulecol}{HTML}{D4D4D8}
+\definecolor{codebg}{HTML}{F8FAFC}
+\definecolor{codekw}{HTML}{7C3AED}
+\definecolor{codestr}{HTML}{0E7490}
+\definecolor{codecom}{HTML}{6B7280}
+
+% ---------- Secciones ----------
+\usepackage{titlesec}
+\titleformat{\section}
+  {\Large\bfseries\color{primary}}
+  {\thesection}{0.6em}{}
+  [{\color{rulecol}\titlerule[0.6pt]}]
+\titleformat{\subsection}
+  {\large\bfseries\color{primary!85!black}}
+  {\thesubsection}{0.5em}{}
+\titlespacing*{\section}{0pt}{1.4em}{0.6em}
+\titlespacing*{\subsection}{0pt}{1.0em}{0.4em}
+
+% ---------- Tablas ----------
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{tabularx}
+\renewcommand{\arraystretch}{1.15}
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+
+% ---------- Cajas ----------
+\usepackage[most]{tcolorbox}
+\tcbset{
+  infobox/.style={
+    colback=soft, colframe=primary!70, boxrule=0.5pt,
+    arc=2pt, left=8pt, right=8pt, top=5pt, bottom=5pt,
+    fonttitle=\bfseries\color{primary}
+  },
+  warnbox/.style={
+    colback=accent!10, colframe=accent!80!black, boxrule=0.5pt,
+    arc=2pt, left=8pt, right=8pt, top=5pt, bottom=5pt,
+    fonttitle=\bfseries\color{accent!70!black}
+  }
+}
+
+% ---------- Listings ----------
+\usepackage{listings}
+\lstdefinestyle{python}{
+  basicstyle=\ttfamily\footnotesize,
+  backgroundcolor=\color{codebg},
+  keywordstyle=\color{codekw}\bfseries,
+  commentstyle=\color{codecom}\itshape,
+  stringstyle=\color{codestr},
+  frame=single, rulecolor=\color{rulecol},
+  breaklines=true, showstringspaces=false,
+  columns=flexible, keepspaces=true,
+  language=Python,
+  xleftmargin=8pt, xrightmargin=8pt,
+  framexleftmargin=4pt, framexrightmargin=4pt,
+  aboveskip=6pt, belowskip=6pt,
+}
+
+% ---------- Header / Footer ----------
+\usepackage{fancyhdr}
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\color{primary}\textbf{OmniData v10.0}}
+\fancyhead[R]{\small\color{primary!70!black}hueihue / KC868-A2 v2.5}
+\fancyfoot[C]{\small\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+\renewcommand{\headrule}{\color{rulecol}\hrule width\headwidth height\headrulewidth}
+
+% ---------- Hyperref ----------
+\usepackage[hidelinks]{hyperref}
+\hypersetup{
+  pdftitle={Resumen hueihue - OmniData v10.0},
+  pdfauthor={Omar Stormesan},
+  pdfsubject={Firmware MicroPython KC868-A2 v2.5},
+  pdfkeywords={MicroPython, ESP32, Modbus, MQTT, OmniData}
+}
+
+% ==========================================================
+\begin{document}
+
+% ---------- Portada ----------
+\begin{titlepage}
+\centering
+\vspace*{3cm}
+{\color{rulecol}\rule{\linewidth}{0.8pt}}\\[1.2em]
+{\Huge\bfseries\color{primary} Proyecto \texttt{hueihue}}\\[0.6em]
+{\Large Firmware MicroPython para KC868-A2 v2.5}\\[0.4em]
+{\large\itshape OmniData v10.0 hotfix20}\\[0.8em]
+{\color{rulecol}\rule{\linewidth}{0.8pt}}\\[3em]
+
+\begin{tcolorbox}[infobox, title=Identificacion, width=0.8\linewidth]
+\begin{tabular}{@{}ll@{}}
+\textbf{Ruta:}        & \texttt{C:\textbackslash OmniAgent\textbackslash projects\textbackslash python\textbackslash hueihue} \\
+\textbf{Placa:}       & KC868-A2 v2.5 (v27-A2) \\
+\textbf{MCU:}         & ESP32 WROOM-32E \\
+\textbf{Runtime:}     & MicroPython \\
+\textbf{Version:}     & v10.0 hotfix19 (codigo) / hotfix20 (umbrales) \\
+\textbf{Autor:}       & Omar Stormesan \\
+\textbf{Fecha doc:}   & 2026-04-16 \\
+\end{tabular}
+\end{tcolorbox}
+
+\vfill
+{\small\color{primary!70!black}Documento generado automaticamente con LaTeX (MiKTeX)}
+\end{titlepage}
+
+% ---------- Indice ----------
+\tableofcontents
+\newpage
+
+% ==========================================================
+\section{Que es este proyecto}
+
+Firmware \textbf{MicroPython} para un controlador IoT industrial basado en la
+placa \textbf{KC868-A2 v2.5} (ESP32 WROOM-32E). El dispositivo combina
+conectividad \textbf{Ethernet} (LAN8720 RMII), lectura de sensores por
+\textbf{Modbus RTU} sobre RS485, publicacion \textbf{MQTT} con politica
+delta, \textbf{captive portal} con DNS propio para configuracion inicial,
+y gestion de \textbf{DIO} (reles y entradas digitales).
+
+\begin{tcolorbox}[infobox, title=Arquitectura en una linea]
+Loop asyncio unico que hospeda el web server, la lectura Modbus periodica,
+la reconexion MQTT no bloqueante y el alimentado del WDT hardware (120\,s).
+\end{tcolorbox}
+
+% ==========================================================
+\section{Estructura de archivos}
+
+\subsection{Arranque y configuracion}
+\begin{description}[style=nextline,leftmargin=10em,labelindent=0pt]
+  \item[\texttt{boot.py}]           Desactiva USB REPL para no romper el loop async.
+  \item[\texttt{main.py}]           Orquestador asyncio: web + Modbus + MQTT + WDT.
+  \item[\texttt{config.py}]         Pinout hardware (ETH, UART, DI/DO, I\textsuperscript{2}C, 1-Wire).
+  \item[\texttt{config\_store.py}]  Carga/guarda configuracion persistente.
+  \item[\texttt{device\_config.json}] Configuracion actual del dispositivo.
+\end{description}
+
+\subsection{Red}
+\begin{description}[style=nextline,leftmargin=10em,labelindent=0pt]
+  \item[\texttt{network\_manager.py}] Ethernet RMII + AP WiFi fallback.
+  \item[\texttt{dns\_server.py}]      DNS para captive portal.
+  \item[\texttt{auth.py}]             Auth basica web (\texttt{admin} / \texttt{Omni2026}).
+\end{description}
+
+\subsection{Datos y sensores}
+\begin{description}[style=nextline,leftmargin=10em,labelindent=0pt]
+  \item[\texttt{modbus\_master.py}]   Inicializa UART2 (TX=32, RX=35, 9600\,baud).
+  \item[\texttt{modbus\_reader.py}]   Lector Modbus RTU (16\,KB).
+  \item[\texttt{delta\_publisher.py}] Publicacion por delta con modo PASSIVE/STRESS.
+  \item[\texttt{dio.py}]              Reles (GPIO 15, 2) y DI (36, 39).
+\end{description}
+
+\subsection{MQTT}
+\begin{description}[style=nextline,leftmargin=10em,labelindent=0pt]
+  \item[\texttt{mqtt\_client.py}]   Cliente con \texttt{socket\_timeout} de 3\,s.
+  \item[\texttt{mqtt\_commands.py}] Handler de comandos remotos.
+  \item[\texttt{lib/umqtt/}]        Libreria \texttt{umqtt} con parches de timeout.
+\end{description}
+
+\subsection{Web y diagnostico}
+\begin{description}[style=nextline,leftmargin=10em,labelindent=0pt]
+  \item[\texttt{webserver.py}]  UI de configuracion (21\,KB).
+  \item[\texttt{index.html}]    Front-end (33\,KB).
+  \item[\texttt{mem\_monitor.py}] Watchdog de memoria.
+  \item[\texttt{crashlog.json}] Log de crashes.
+\end{description}
+
+% ==========================================================
+\section{Hardware y pinout}
+
+\begin{table}[h!]
+\centering
+\caption{Mapeo de pines KC868-A2 v2.5 segun \texttt{config.py}}
+\begin{tabularx}{\linewidth}{@{}l l L{3cm} X@{}}
+\toprule
+\textbf{Subsistema} & \textbf{Senal} & \textbf{GPIO} & \textbf{Notas} \\
+\midrule
+Ethernet RMII & MDC      & 23 & LAN8720, PHY addr = 0 \\
+              & MDIO     & 18 & \\
+              & REF\_CLK & 17 & \\
+\midrule
+RS485 (UART2) & TX       & 32 & 9600\,baud, 8N1 \\
+              & RX       & 35 & \\
+\midrule
+Digital In    & DI1      & 36 & input-only \\
+              & DI2      & 39 & input-only \\
+\midrule
+Reles         & Relay1   & 15 & \\
+              & Relay2   & 2  & \\
+\midrule
+1-Wire        & DS1      & 33 & DS18B20 \\
+              & DS2      & 14 & \\
+\midrule
+I\textsuperscript{2}C & SDA & 4  & \\
+                      & SCL & 16 & \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+% ==========================================================
+\section{Red y credenciales}
+
+\begin{tabularx}{\linewidth}{@{}l X@{}}
+\toprule
+\textbf{Parametro} & \textbf{Valor por defecto} \\
+\midrule
+IP LAN              & \texttt{192.168.10.77} \\
+Mascara             & \texttt{255.255.255.0} \\
+Gateway / DNS       & \texttt{192.168.10.1} \\
+AP (fallback)       & SSID \texttt{OmniData*} / pass \texttt{omni1234} \\
+AP IP               & \texttt{192.168.4.1} \\
+Web                 & usuario \texttt{admin} / pass \texttt{Omni2026} \\
+Puerto web          & 80 \\
+Token auth          & 8\,h \\
+\bottomrule
+\end{tabularx}
+
+% ==========================================================
+\section{MQTT}
+
+\subsection{Topic jerarquico}
+\begin{tcolorbox}[infobox]
+\centering
+\texttt{\{cliente\}/\{centro\}/\{proveedor\}/\{sistema\}/\{device\_id\}/\{sensor\}}
+\end{tcolorbox}
+
+El prefijo se construye en \texttt{main.py} a partir de la configuracion
+\texttt{mqtt\_cliente}, \texttt{mqtt\_centro}, \texttt{mqtt\_proveedor} y
+\texttt{mqtt\_sistema}. Cada dispositivo se identifica por \texttt{device\_id}
+y se suscribe al topic \texttt{.../command} para recibir comandos.
+
+\subsection{Politica de publicacion (delta)}
+
+\begin{tabularx}{\linewidth}{@{}l r r X@{}}
+\toprule
+\textbf{Sensor} & \textbf{Umbral anterior} & \textbf{Umbral hotfix20} & \textbf{Razon del ajuste} \\
+\midrule
+Oxigeno disuelto (DO) & 0.005 & \textbf{0.05} & Ruido mantenia STRESS permanente \\
+Temperatura           & 0.1   & \textbf{0.3}  & idem \\
+Saturacion            & 0.1   & \textbf{0.5}  & idem \\
+Presion               & 0.005 & \textbf{0.02} & idem \\
+\bottomrule
+\end{tabularx}
+
+\vspace{0.5em}
+Log de modo cada 10\,s: \texttt{[PUB] sensor mode=PASSIVE/STRESS interval=Xms}.
+
+% ==========================================================
+\section{Hotfix 19: reconexion MQTT no bloqueante}
+
+\begin{tcolorbox}[warnbox, title=Incidente]
+La desconexion del broker MQTT bloqueaba el web server durante 30-60\,s.
+Causa raiz: \texttt{socket.connect()} en \texttt{umqtt} sin timeout y
+\texttt{robust.py} con bucle de reintento infinito, congelando el event
+loop de asyncio compartido con el web server.
+\end{tcolorbox}
+
+\subsection{Cambios aplicados}
+
+\begin{itemize}
+  \item \texttt{lib/umqtt/simple.py}: parametro \texttt{socket\_timeout}
+        (default 3\,s), aplicado antes del \texttt{connect()}; cierre de
+        socket stale antes de reconectar.
+  \item \texttt{lib/umqtt/robust.py}: reintentos limitados a 1 (maximo
+        2 intentos = 6\,s en peor caso); levanta excepcion en vez de
+        reintentar en bucle.
+  \item \texttt{mqtt\_client.py}: reescrito. Usa \texttt{MQTTClient}
+        directo (no \texttt{robust}) para tiempos predecibles; guard
+        \texttt{\_reconnecting} contra reconexiones concurrentes;
+        \texttt{\_mark\_disconnected()} siempre cierra el socket.
+  \item \texttt{main.py}: reconexion cada 30\,s, bloqueo maximo 3\,s,
+        \texttt{await asyncio.sleep\_ms(20)} garantiza CPU al web server.
+\end{itemize}
+
+\subsection{Bucle principal (extracto)}
+
+\begin{lstlisting}[style=python]
+while True:
+    now = time.ticks_ms()
+
+    # WDT feed cada 10 s - siempre, pase lo que pase
+    if time.ticks_diff(now, _wdt_last) >= 10000:
+        _wdt_last = now
+        if _wdt: _wdt.feed()
+
+    # Ciclo de lectura Modbus
+    if time.ticks_diff(now, _last_read) >= _read_interval:
+        _last_read = now
+        readings = modbus_reader.read_all()
+        if mqtt_client.is_connected():
+            delta_publisher.publish_readings(
+                readings, mqtt_client, device_id, topic_prefix)
+
+    # Reconexion MQTT cada 30 s (bloqueo max 3 s)
+    if not mqtt_client.is_connected() and mqtt_cfg.get("enabled", False):
+        if time.ticks_diff(now, _mqtt_reconnect_last) >= 30000:
+            _mqtt_reconnect_last = now
+            if _wdt: _wdt.feed()
+            mqtt_client.connect(cfg)
+
+    await asyncio.sleep_ms(20)   # cede CPU al web server
+\end{lstlisting}
+
+% ==========================================================
+\section{Estado actual}
+
+\begin{itemize}
+  \item Version en codigo: \texttt{v10.0-hotfix19}.
+  \item hotfix20 aplicado a los umbrales delta (ver seccion MQTT).
+  \item WDT hardware de 120\,s alimentado cada 10\,s.
+  \item Memoria vigilada por \texttt{mem\_monitor} dentro del loop
+        principal.
+  \item Crash log persistente en \texttt{crashlog.json}; tras excepcion
+        fatal el sistema hace \texttt{machine.reset()} con 5\,s de delay.
+\end{itemize}
+
+\vspace{1em}
+\begin{tcolorbox}[infobox, title=Siguiente paso sugerido]
+Guardar este resumen como nota indice del proyecto en
+\texttt{vault/01-Projects/hueihue.md} y enlazarlo a los recaps futuros.
+\end{tcolorbox}
+
+\end{document}

@@ -1,0 +1,726 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>OmniData</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{--bg:#111827;--card:#1f2937;--border:#374151;--text:#f9fafb;--muted:#9ca3af;
+--primary:#f59e0b;--primary-d:#f59e0b_D;--err:#ef4444;--ok:#22c55e;--warn:#eab308;
+--radius:8px}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;
+background:var(--bg);color:var(--text);min-height:100vh;padding:0}
+.login-wrap{display:flex;align-items:center;justify-content:center;min-height:100vh;padding:1rem}
+.login-box{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);
+padding:2rem;width:100%;max-width:360px;text-align:center}
+.login-box h1{font-size:1.5rem;margin-bottom:.5rem;color:var(--primary)}
+.login-box p{color:var(--muted);font-size:.85rem;margin-bottom:1.5rem}
+input,select,textarea{width:100%;padding:.6rem .8rem;background:var(--bg);border:1px solid var(--border);
+border-radius:var(--radius);color:var(--text);font-size:.9rem;margin-bottom:.75rem;outline:none}
+input:focus,select:focus{border-color:var(--primary)}
+input:disabled{opacity:.4;cursor:not-allowed}
+button,.btn{display:inline-flex;align-items:center;justify-content:center;gap:.4rem;
+padding:.6rem 1.2rem;border:none;border-radius:var(--radius);font-size:.85rem;
+cursor:pointer;font-weight:500;transition:opacity .15s}
+.btn-primary{background:var(--primary);color:#000}
+.btn-outline{background:transparent;border:1px solid var(--border);color:var(--text)}
+.btn-sm{padding:.4rem .8rem;font-size:.8rem}
+.btn-danger{background:var(--err);color:#fff}
+button:disabled{opacity:.5;cursor:not-allowed}
+.err-msg{color:var(--err);font-size:.8rem;margin-bottom:.5rem}
+.mode-label{font-size:.75rem;padding:.2rem .5rem;border-radius:4px;font-weight:600}
+.mode-dhcp{background:#22c55e22;color:var(--ok)}
+.mode-static{background:#3b82f622;color:#60a5fa}
+.app{display:none}
+.topbar{background:var(--card);border-bottom:1px solid var(--border);padding:.75rem 1rem;
+display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:10}
+.topbar h1{font-size:1.1rem;color:var(--primary)}
+.topbar .status-pills{display:flex;gap:.5rem;flex-wrap:wrap}
+.pill{display:inline-flex;align-items:center;gap:.3rem;padding:.2rem .6rem;
+border-radius:99px;font-size:.75rem;background:var(--bg);border:1px solid var(--border)}
+.pill.ok{border-color:var(--ok);color:var(--ok)}
+.pill.err{border-color:var(--err);color:var(--err)}
+nav.tabs{display:flex;background:var(--card);border-bottom:1px solid var(--border);
+overflow-x:auto;-webkit-overflow-scrolling:touch}
+nav.tabs a{padding:.7rem 1rem;color:var(--muted);text-decoration:none;font-size:.85rem;
+white-space:nowrap;border-bottom:2px solid transparent;transition:all .15s}
+nav.tabs a.active{color:var(--primary);border-bottom-color:var(--primary)}
+nav.tabs a:hover{color:var(--text)}
+.page{display:none;padding:1rem;max-width:900px;margin:0 auto}
+.page.active{display:block}
+.card{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);
+padding:1rem;margin-bottom:1rem}
+.card h2{font-size:1rem;margin-bottom:.75rem;color:var(--primary);display:flex;align-items:center;gap:.4rem}
+.card h3{font-size:.9rem;margin:1rem 0 .5rem;color:var(--muted)}
+.grid-2{display:grid;grid-template-columns:1fr 1fr;gap:.75rem}
+.grid-3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:.5rem}
+@media(max-width:600px){.grid-2,.grid-3{grid-template-columns:1fr}}
+label{display:block;font-size:.8rem;color:var(--muted);margin-bottom:.25rem}
+.switch{position:relative;display:inline-block;width:42px;height:22px}
+.switch input{opacity:0;width:0;height:0}
+.switch span{position:absolute;inset:0;background:var(--border);border-radius:22px;
+transition:.2s;cursor:pointer}
+.switch input:checked+span{background:var(--primary)}
+.switch span::before{content:"";position:absolute;width:18px;height:18px;left:2px;bottom:2px;
+background:#fff;border-radius:50%;transition:.2s}
+.switch input:checked+span::before{transform:translateX(20px)}
+table{width:100%;border-collapse:collapse;font-size:.85rem}
+th,td{padding:.5rem;text-align:left;border-bottom:1px solid var(--border)}
+th{color:var(--muted);font-weight:500;font-size:.8rem}
+.tag{display:inline-block;padding:.15rem .5rem;border-radius:4px;font-size:.75rem;font-weight:500}
+.tag-ok{background:#22c55e22;color:var(--ok)}
+.tag-err{background:#ef444422;color:var(--err)}
+.tag-do{background:#3b82f622;color:#60a5fa}
+.tag-pres{background:#a855f722;color:#c084fc}
+.log-box{background:var(--bg);border:1px solid var(--border);border-radius:var(--radius);
+padding:.5rem;max-height:300px;overflow-y:auto;font-family:monospace;font-size:.75rem}
+.log-entry{padding:.2rem 0;border-bottom:1px solid var(--border)}
+.mt{margin-top:1rem}.mb{margin-bottom:1rem}.flex{display:flex;align-items:center;gap:.5rem}
+.flex-between{display:flex;justify-content:space-between;align-items:center}
+.text-sm{font-size:.8rem}.text-muted{color:var(--muted)}
+</style>
+</head>
+<body>
+
+<!-- LOGIN -->
+<div class="login-wrap" id="loginScreen">
+<div class="login-box">
+<h1>🐟 OmniData</h1>
+<p>Panel de Control</p>
+<div id="loginErr" class="err-msg" style="display:none"></div>
+<input type="text" id="loginUser" placeholder="Usuario" value="admin">
+<div style="position:relative">
+<input type="password" id="loginPass" placeholder="Contraseña" style="width:100%;box-sizing:border-box;padding-right:2.5rem">
+<span onclick="var f=$('loginPass');f.type=f.type==='password'?'text':'password';this.textContent=f.type==='password'?'👁':'🙈'" style="position:absolute;right:0.7rem;top:50%;transform:translateY(-50%);cursor:pointer;user-select:none;font-size:1.1rem">👁</span>
+</div>
+<button class="btn btn-primary" style="width:100%" onclick="doLogin()">Iniciar Sesión</button>
+</div>
+</div>
+
+<!-- APP -->
+<div class="app" id="appScreen">
+<div class="topbar">
+<div>
+<h1>🐟 OmniData</h1>
+<span class="text-sm text-muted" id="boardLabel"></span>
+</div>
+<div class="status-pills">
+<span class="pill" id="pillEth">ETH: --</span>
+<span class="pill" id="pillMqtt">MQTT: --</span>
+<span class="pill" id="pillHeap">RAM: --</span>
+<button class="btn btn-sm btn-outline" onclick="doLogout()">Salir</button>
+</div>
+</div>
+
+<nav class="tabs" id="tabNav">
+<a href="#" data-tab="estado" class="active">Estado</a>
+<a href="#" data-tab="red">Red</a>
+<a href="#" data-tab="mqtt">MQTT</a>
+<a href="#" data-tab="modbus">Modbus</a>
+<a href="#" data-tab="calibracion">Calibración</a>
+<a href="#" data-tab="sistema">Sistema</a>
+</nav>
+
+<!-- TAB: Estado -->
+<div class="page active" id="tab-estado">
+<div class="card">
+<h2>📊 Sensores</h2>
+<div id="sensorCards">
+<p class="text-muted text-sm">Cargando sensores...</p>
+</div>
+</div>
+<div class="card">
+<h2>📋 Información</h2>
+<div class="grid-3">
+<div><label>Device ID</label><span id="infoDeviceId">--</span></div>
+<div><label>Versión</label><span id="infoVersion">--</span></div>
+<div><label>Uptime</label><span id="infoUptime">--</span></div>
+</div>
+</div>
+</div>
+
+<!-- TAB: Red -->
+<div class="page" id="tab-red">
+<div class="card">
+<h2>🌐 Ethernet</h2>
+<div class="flex-between mb">
+<div class="flex">
+<label style="margin:0">Modo:</label>
+<label class="switch"><input type="checkbox" id="netDhcp" checked onchange="toggleDhcpMode()"><span></span></label>
+<span id="netModeLabel" class="mode-label mode-dhcp">DHCP</span>
+</div>
+</div>
+<div id="staticIpFields" class="grid-2">
+<div><label>IP</label><input id="netIp"></div>
+<div><label>Máscara</label><input id="netSubnet"></div>
+<div><label>Gateway</label><input id="netGw"></div>
+<div><label>DNS</label><input id="netDns"></div>
+</div>
+<p id="dhcpNote" class="text-sm" style="color:var(--ok);margin-bottom:.75rem">La IP será asignada automáticamente por el router</p>
+<button class="btn btn-primary mt" onclick="saveNetwork()">Guardar Red</button>
+<p class="text-sm text-muted mt">⚠️ Los cambios de red requieren reiniciar el dispositivo</p>
+</div>
+<div class="card">
+<h2>📶 Access Point</h2>
+<div class="flex mb">
+<label>Habilitado</label>
+<label class="switch"><input type="checkbox" id="apEnabled" checked><span></span></label>
+</div>
+<div class="grid-2">
+<div><label>SSID</label><input id="apSsid"></div>
+<div><label>Contraseña</label><input id="apPass" type="password"></div>
+<div><label>IP del AP</label><input id="apIp"></div>
+</div>
+<button class="btn btn-primary mt" onclick="saveAP()">Guardar AP</button>
+</div>
+</div>
+
+<!-- TAB: MQTT -->
+<div class="page" id="tab-mqtt">
+<div class="card">
+<h2>📡 Broker MQTT</h2>
+<div class="flex mb">
+<label>Habilitado</label>
+<label class="switch"><input type="checkbox" id="mqttEnabled" checked><span></span></label>
+</div>
+<div class="grid-2">
+<div><label>Servidor</label><input id="mqttBroker" placeholder="broker.example.com"></div>
+<div><label>Puerto</label><input id="mqttPort" type="number" value="1883"></div>
+<div><label>Usuario</label><input id="mqttUser"></div>
+<div><label>Contraseña</label><input id="mqttPass" type="password"></div>
+<div><label>Cliente</label><input id="mqttCliente" value="mowi" placeholder="ej: mowi"></div>
+<div><label>Centro</label><input id="mqttCentro" value="hueihue" placeholder="ej: hueihue"></div>
+<div><label>Proveedor</label><input id="mqttProveedor" value="omnifish" placeholder="ej: omnifish"></div>
+<div><label>Sistema</label><input id="mqttSistema" value="omnidata" placeholder="ej: omnidata"></div>
+</div>
+<p style="font-size:11px;color:#888;margin:4px 0">Tópico: <b>{cliente}/{centro}/{proveedor}/{sistema}/{ID}/{sensor}</b><br>Ejemplo: mowi/hueihue/omnifish/omnidata/OMNI-9279CC/OD</p>
+<div class="grid-2">
+<div><label>Intervalo Pasivo (ms)</label><input id="mqttPassiveInterval" type="number" min="1000" step="100" value="5000"></div>
+<div><label>Intervalo Estrés (ms)</label><input id="mqttStressInterval" type="number" min="200" step="100" value="500"></div>
+</div>
+<button class="btn btn-primary mt" onclick="saveMqtt()">Guardar MQTT</button>
+</div>
+<div class="card">
+<h2>🔖 Identificador del Dispositivo</h2>
+<div class="flex">
+<input id="deviceIdInput" style="flex:1">
+<button class="btn btn-outline btn-sm" onclick="saveDeviceId()">Guardar</button>
+<button class="btn btn-outline btn-sm" onclick="genDeviceId()">Auto-generar</button>
+</div>
+</div>
+</div>
+
+<!-- TAB: Modbus -->
+<div class="page" id="tab-modbus">
+<div class="card">
+<h2>🔍 Escaneo de Bus</h2>
+<p class="text-sm text-muted mb">Escanea el bus RS485 para detectar dispositivos conectados (solo lectura).</p>
+<button class="btn btn-primary" id="btnScan" onclick="scanModbus()">Escanear Bus</button>
+<div id="scanProgress" class="text-sm text-muted mt" style="display:none"></div>
+<div id="scanResults" class="mt" style="display:none">
+<table>
+<thead><tr><th>ID</th><th>Tipo</th></tr></thead>
+<tbody id="scanBody"></tbody>
+</table>
+</div>
+</div>
+<div class="card">
+<h2>📋 Dispositivos Configurados</h2>
+<table>
+<thead><tr><th>Nombre</th><th>ID</th><th>Tipo</th><th>Intervalo</th><th>Estado</th><th></th></tr></thead>
+<tbody id="devicesBody"></tbody>
+</table>
+<h3>Agregar Dispositivo</h3>
+<div class="grid-2">
+<div><label>Nombre</label><input id="newDevName" placeholder="Sensor O2-1"></div>
+<div><label>ID Modbus</label><input id="newDevId" type="number" placeholder="1"></div>
+<div><label>Tipo</label>
+<select id="newDevType">
+<option value="dissolved_oxygen">Oxígeno Disuelto</option>
+<option value="pressure">Presión</option>
+</select></div>
+<div>
+<label>Intervalo lectura (ms)</label>
+<input id="newDevIntervalMs" type="number" value="1000" min="100" max="3600000" step="100">
+<span class="text-sm text-muted">Min: 100ms</span>
+</div>
+</div>
+<button class="btn btn-primary mt" onclick="addDevice()">Agregar</button>
+</div>
+<div class="card">
+<h2>🔧 Cambiar ID Modbus</h2>
+<div class="grid-2">
+<div><label>ID Actual</label><input id="changeIdFrom" type="text" inputmode="numeric" pattern="[0-9]*" placeholder="1"></div>
+<div><label>ID Nuevo</label><input id="changeIdTo" type="text" inputmode="numeric" pattern="[0-9]*" placeholder="2"></div>
+<div><label>Tipo Sensor</label>
+<select id="changeIdType">
+<option value="dissolved_oxygen">Oxígeno Disuelto</option>
+<option value="pressure">Presión</option>
+</select></div>
+<div><label>Leer SN</label>
+<input id="sensorIdCurrent" type="number" placeholder="ID" style="width:60px;display:inline">
+<button class="btn btn-sm btn-outline" onclick="readSensorSN()">Leer</button>
+</div>
+</div>
+<div id="sensorSNResult" class="text-sm text-muted mt"></div>
+<button class="btn btn-primary mt" onclick="changeModbusId()">Cambiar ID</button>
+<div id="changeIdResult" class="text-sm mt"></div>
+</div>
+</div>
+
+<!-- TAB: Calibracion -->
+<div class="page" id="tab-calibracion">
+<div class="card">
+<h2>🧪 Calibración O₂</h2>
+<div class="grid-2">
+<div><label>ID Sensor</label><input id="calOxId" type="number" value="1"></div>
+<div><label>Muestras</label><input id="calOxSamples" type="number" value="30" min="5" max="100"></div>
+</div>
+<div class="flex mt">
+<button class="btn btn-primary" onclick="calOxAuto()">Auto-Calibrar</button>
+<button class="btn btn-outline btn-sm" onclick="readOxKB()">Leer K/B</button>
+</div>
+<div class="grid-2 mt">
+<div><label>K</label><input id="calOxK" type="number" step="0.0001" value="1.0"></div>
+<div><label>B</label><input id="calOxB" type="number" step="0.0001" value="0.0"></div>
+</div>
+<div class="flex mt">
+<button class="btn btn-outline btn-sm" onclick="writeOxKB()">Escribir K/B</button>
+<button class="btn btn-sm btn-danger" onclick="resetOxKB()">Reset K=1</button>
+</div>
+<div id="calOxResult" class="text-sm mt text-muted"></div>
+</div>
+<div class="card">
+<h2>📏 Calibración Presión</h2>
+<div class="grid-2">
+<div><label>ID Sensor</label><input id="calPrId" type="number" value="2"></div>
+<div><label>Lectura actual (cm H₂O)</label><input id="calPrSensorVal" readonly></div>
+</div>
+<div class="flex mt">
+<button class="btn btn-primary" onclick="calPrZero()">Calibrar Zero</button>
+<button class="btn btn-outline btn-sm" onclick="readPressureCurrent()">Leer Actual</button>
+<button class="btn btn-outline btn-sm" onclick="calcPressureK()">Calcular Factor K</button>
+</div>
+<div id="calPrResult" class="text-sm mt text-muted"></div>
+</div>
+<div class="card">
+<h2>⚙️ Correcciones</h2>
+<div class="grid-2">
+<div><label>Salinidad (ppt)</label><input id="corrSal" type="number" step="0.1" value="0"></div>
+<div><label>Factor Presión</label><input id="corrPFactor" type="number" step="0.001" value="1.0"></div>
+<div><label>Offset Presión</label><input id="corrPOffset" type="number" step="0.001" value="0"></div>
+</div>
+<button class="btn btn-primary mt" onclick="saveCorrection()">Guardar Correcciones</button>
+</div>
+</div>
+
+<!-- TAB: Sistema -->
+<div class="page" id="tab-sistema">
+<div class="card">
+<h2>⚙️ Watchdog</h2>
+<div class="grid-3">
+<div><label>ETH Timeout (s)</label><input id="wdEth" type="number" value="60"></div>
+<div><label>MQTT Timeout (s)</label><input id="wdMqtt" type="number" value="120"></div>
+<div><label>WDT Timeout (s)</label><input id="wdWdt" type="number" value="120"></div>
+</div>
+<button class="btn btn-primary mt" onclick="saveWatchdog()">Guardar</button>
+</div>
+<div class="card">
+<h2>💾 Digital I/O</h2>
+<div id="dioPanel">
+<p class="text-muted text-sm">Cargando...</p>
+</div>
+</div>
+<div class="card">
+<h2>📋 Crash Log</h2>
+<div class="flex-between mb">
+<span class="text-sm text-muted">Últimos errores del sistema</span>
+<button class="btn btn-sm btn-danger" onclick="clearCrashLog()">Limpiar</button>
+</div>
+<div id="crashLogBox" class="log-box">Cargando...</div>
+</div>
+</div>
+</div>
+
+<script>
+var API='';
+var TOKEN='';
+var _refreshTimer=null;
+try{TOKEN=sessionStorage.getItem('omni_token')||'';}catch(e){TOKEN='';}
+
+function $(id){return document.getElementById(id);}
+
+function api(method,path,body){
+  return new Promise(function(resolve,reject){
+    var xhr=new XMLHttpRequest();
+    xhr.open(method,API+path,true);
+    xhr.timeout=60000;
+    xhr.setRequestHeader('Content-Type','application/json');
+    if(TOKEN)xhr.setRequestHeader('Authorization','Bearer '+TOKEN);
+    xhr.ontimeout=function(){reject(new Error('Timeout - operacion lenta'));};
+    xhr.onload=function(){
+      var data={};
+      try{data=JSON.parse(xhr.responseText);}catch(e){}
+      if(xhr.status===401){
+        if(path!=='/api/login'){showLogin();reject(new Error('unauthorized'));return;}
+        resolve(data);return;
+      }
+      if(xhr.status<200||xhr.status>=300){reject(new Error(data.message||'HTTP '+xhr.status));return;}
+      resolve(data);
+    };
+    xhr.onerror=function(){reject(new Error('Sin conexion'));};
+    xhr.send(body?JSON.stringify(body):null);
+  });
+}
+
+function showLogin(){
+  if(_refreshTimer){clearInterval(_refreshTimer);_refreshTimer=null;}
+  $('loginScreen').style.display='flex';
+  $('appScreen').style.display='none';
+}
+function showApp(){
+  $('loginScreen').style.display='none';
+  $('appScreen').style.display='block';
+  $('loginErr').style.display='none';
+  loadAll();
+}
+
+function doLogin(){
+  var u=$('loginUser').value.trim();
+  var p=$('loginPass').value;
+  if(!u||!p){$('loginErr').textContent='Ingresa usuario y contraseña';$('loginErr').style.display='block';return;}
+  TOKEN='';try{sessionStorage.removeItem('omni_token');}catch(e){}
+  var btn=document.querySelector('#loginScreen button');
+  $('loginErr').style.display='none';
+  if(btn){btn.disabled=true;btn.textContent='Ingresando...';}
+  api('POST','/api/login',{user:u,password:p}).then(function(r){
+    if(btn){btn.disabled=false;btn.textContent='Iniciar Sesion';}
+    if(r&&r.token){
+      TOKEN=r.token;
+      try{sessionStorage.setItem('omni_token',TOKEN);}catch(e){}
+      showApp();
+      startRefresh();
+    }else{
+      $('loginErr').textContent=(r&&r.message)?r.message:'Credenciales invalidas';
+      $('loginErr').style.display='block';
+    }
+  }).catch(function(err){
+    if(btn){btn.disabled=false;btn.textContent='Iniciar Sesion';}
+    $('loginErr').textContent=(err&&err.message)?err.message:'Sin conexion';
+    $('loginErr').style.display='block';
+  });
+}
+function doLogout(){TOKEN='';try{sessionStorage.removeItem('omni_token');}catch(e){}showLogin();}
+
+// DHCP/Static toggle
+function toggleDhcpMode(){
+  var isDhcp=$('netDhcp').checked;
+  var fields=['netIp','netSubnet','netGw','netDns'];
+  for(var i=0;i<fields.length;i++){$(fields[i]).disabled=isDhcp;}
+  $('netModeLabel').textContent=isDhcp?'DHCP':'IP Fija';
+  $('netModeLabel').className='mode-label '+(isDhcp?'mode-dhcp':'mode-static');
+  $('dhcpNote').style.display=isDhcp?'block':'none';
+}
+
+// Tabs
+var allTabLinks=document.querySelectorAll('nav.tabs a');
+for(var ti=0;ti<allTabLinks.length;ti++){
+  allTabLinks[ti].onclick=(function(a){return function(e){
+    if(e&&e.preventDefault)e.preventDefault();
+    var links=document.querySelectorAll('nav.tabs a');
+    var pages=document.querySelectorAll('.page');
+    for(var j=0;j<links.length;j++)links[j].classList.remove('active');
+    for(var j=0;j<pages.length;j++)pages[j].classList.remove('active');
+    a.classList.add('active');
+    var t=$('tab-'+a.getAttribute('data-tab'));
+    if(t)t.classList.add('active');
+    return false;
+  };})(allTabLinks[ti]);
+}
+
+function loadAll(){loadStatus();loadConfig();loadSensors();loadDIO();loadCrashLog();}
+
+function loadStatus(){
+  api('GET','/api/status').then(function(s){
+    if(!s)return;
+    var net=s.network||{};
+    $('boardLabel').textContent=(s.board_label||'')+' \u2014 '+(s.version||'');
+    $('infoDeviceId').textContent=s.device_id||'--';
+    $('infoVersion').textContent=(s.board||'')+' '+(s.version||'');
+    $('infoUptime').textContent=fmtUp(s.uptime);
+    $('pillEth').textContent='ETH: '+(net.ip||'--');
+    $('pillEth').className='pill '+(net.connected?'ok':'err');
+    $('pillMqtt').textContent='MQTT: '+(s.mqtt_connected?'OK':'OFF');
+    $('pillMqtt').className='pill '+(s.mqtt_connected?'ok':'err');
+    $('pillHeap').textContent='RAM: '+fmtBytes(s.heap_free);
+    if($('deviceIdInput'))$('deviceIdInput').value=s.device_id||'';
+  }).catch(function(){});
+}
+
+function loadConfig(){
+  api('GET','/api/config').then(function(c){
+    if(!c)return;
+    if(c.network){
+      $('netDhcp').checked=c.network.dhcp!==false;
+      $('netIp').value=c.network.ip||'';
+      $('netSubnet').value=c.network.subnet||'';
+      $('netGw').value=c.network.gateway||'';
+      $('netDns').value=c.network.dns||'';
+      toggleDhcpMode();
+    }
+    if(c.ap){
+      $('apEnabled').checked=c.ap.enabled!==false;
+      $('apSsid').value=c.ap.ssid||'';
+      $('apPass').value=c.ap.password||'';
+      $('apIp').value=c.ap.ip||'192.168.4.1';
+    }
+    if(c.mqtt){
+      $('mqttEnabled').checked=c.mqtt.enabled!==false;
+      $('mqttBroker').value=c.mqtt.broker||'';
+      $('mqttPort').value=c.mqtt.port||1883;
+      $('mqttUser').value=c.mqtt.user||'';
+      $('mqttPass').value=c.mqtt.password||'';
+      $('mqttCliente').value=c.mqtt.mqtt_cliente||'mowi';$('mqttCentro').value=c.mqtt.mqtt_centro||'hueihue';$('mqttProveedor').value=c.mqtt.mqtt_proveedor||'omnifish';$('mqttSistema').value=c.mqtt.mqtt_sistema||'omnidata';
+      
+      $('mqttPassiveInterval').value=c.mqtt.passive_interval_ms||5000;
+      $('mqttStressInterval').value=c.mqtt.stress_interval_ms||500;
+    }
+    if(c.correction){
+      $('corrSal').value=c.correction.salinity_ppt||0;
+      $('corrPFactor').value=c.correction.pressure_factor||1;
+      $('corrPOffset').value=c.correction.pressure_offset||0;
+    }
+    if(c.watchdog){
+      $('wdEth').value=c.watchdog.eth_timeout||60;
+      $('wdMqtt').value=c.watchdog.mqtt_timeout||120;
+      $('wdWdt').value=c.watchdog.wdt_timeout||120;
+    }
+    if(c.modbus&&c.modbus.devices)renderDevices(c.modbus.devices);
+  }).catch(function(){});
+}
+
+function loadSensors(){
+  api('GET','/api/sensors').then(function(s){
+    var box=$('sensorCards');
+    if(!s||!Object.keys(s).length){box.innerHTML='<p class="text-muted text-sm">Sin sensores configurados</p>';return;}
+    var h='';
+    for(var name in s){
+      if(!s.hasOwnProperty(name))continue;
+      var data=s[name]||{};
+      var ok=data.status==='ok';
+      var tag=data.do_mg_l!==undefined?'tag-do':'tag-pres';
+      var type=data.do_mg_l!==undefined?'DO':'Presion';
+      h+='<div class="card" style="padding:.75rem;margin-bottom:.5rem">';
+      h+='<div class="flex-between"><strong>'+name+'</strong><span class="tag '+tag+'">'+type+'</span></div>';
+      if(ok){
+        if(data.do_mg_l!==undefined){
+          h+='<div class="grid-3 mt"><div><label>DO</label><b>'+data.do_mg_l+' mg/L</b></div>';
+          h+='<div><label>Temp</label><b>'+data.temperature+' \u00B0C</b></div>';
+          h+='<div><label>Sat</label><b>'+data.saturation+' %</b></div></div>';
+        }else{
+          h+='<div class="grid-3 mt"><div><label>Presion</label><b>'+data.pressure_bar+' bar</b></div>';
+          h+='<div><label>PSI</label><b>'+data.pressure_psi+'</b></div>';
+          h+='<div><label>cm H2O</label><b>'+(data.pressure_cmh2o||'--')+'</b></div></div>';
+        }
+      }else{h+='<p class="text-sm" style="color:var(--err)">Error: '+(data.message||'sin respuesta')+'</p>';}
+      h+='</div>';
+    }
+    box.innerHTML=h;
+  }).catch(function(){});
+}
+
+function loadDIO(){
+  api('GET','/api/digital_io').then(function(d){
+    var h='<div class="grid-2">';
+    if(d&&d.inputs){for(var k in d.inputs){if(d.inputs.hasOwnProperty(k)){
+      var v=d.inputs[k];
+      h+='<div class="flex-between"><span>'+k+'</span><span class="tag '+(v?'tag-ok':'tag-err')+'">'+(v?'ON':'OFF')+'</span></div>';
+    }}}
+    if(d&&d.outputs){for(var k in d.outputs){if(d.outputs.hasOwnProperty(k)){
+      var v=d.outputs[k];
+      h+='<div class="flex-between"><span>'+k+'</span><button class="btn btn-sm '+(v?'btn-primary':'btn-outline')+'" onclick="toggleDO(\''+k+'\','+(v?1:0)+')">'+(v?'ON':'OFF')+'</button></div>';
+    }}}
+    h+='</div>';
+    $('dioPanel').innerHTML=h;
+  }).catch(function(){});
+}
+
+function saveNetwork(){
+  var isDhcp=$('netDhcp').checked;
+  var data={dhcp:isDhcp};
+  if(!isDhcp){
+    data.ip=$('netIp').value;
+    data.subnet=$('netSubnet').value;
+    data.gateway=$('netGw').value;
+    data.dns=$('netDns').value;
+  }
+  api('POST','/api/config/network',data).then(function(){
+    toast(isDhcp?'Red guardada (DHCP)':'Red guardada (IP Fija: '+data.ip+')');
+  });
+}
+function saveAP(){api('POST','/api/config/ap',{enabled:$('apEnabled').checked,ssid:$('apSsid').value,password:$('apPass').value,ip:$('apIp').value}).then(function(){toast('AP guardado');});}
+function saveMqtt(){api('POST','/api/config/mqtt',{enabled:$('mqttEnabled').checked,broker:$('mqttBroker').value,port:parseInt($('mqttPort').value,10),user:$('mqttUser').value,password:$('mqttPass').value,mqtt_cliente:$('mqttCliente').value,mqtt_centro:$('mqttCentro').value,mqtt_proveedor:$('mqttProveedor').value,mqtt_sistema:$('mqttSistema').value,passive_interval_ms:Math.max(1000,parseInt($('mqttPassiveInterval').value,10)||5000),stress_interval_ms:Math.max(200,parseInt($('mqttStressInterval').value,10)||500)}).then(function(){toast('MQTT guardado');});}
+function saveWatchdog(){api('POST','/api/config/watchdog',{eth_timeout:parseInt($('wdEth').value,10),mqtt_timeout:parseInt($('wdMqtt').value,10),wdt_timeout:parseInt($('wdWdt').value,10)}).then(function(){toast('Watchdog guardado');});}
+function saveCorrection(){api('POST','/api/config/correction',{salinity_ppt:parseFloat($('corrSal').value),pressure_factor:parseFloat($('corrPFactor').value),pressure_offset:parseFloat($('corrPOffset').value)}).then(function(){toast('Correcciones guardadas');});}
+function saveDeviceId(){api('POST','/api/config/device_id',{device_id:$('deviceIdInput').value}).then(function(){toast('ID guardado');loadStatus();});}
+function genDeviceId(){api('POST','/api/config/device_id/generate').then(function(r){$('deviceIdInput').value=r.device_id;toast('ID generado: '+r.device_id);loadStatus();});}
+
+function scanModbus(){
+  $('btnScan').disabled=true;
+  var scanId=0,scanTotal=32,scanTimer=null;
+  var prog=$('scanProgress');
+  if(prog){prog.textContent='Escaneando ID 0 de '+scanTotal+'...';prog.style.display='block';}
+  scanTimer=setInterval(function(){
+    scanId++;
+    if(prog&&scanId<=scanTotal)prog.textContent='Escaneando ID '+scanId+' de '+scanTotal+'...';
+  },310);
+  api('GET','/api/modbus/scan').then(function(r){
+    clearInterval(scanTimer);
+    if(prog){prog.textContent='';prog.style.display='none';}
+    $('scanResults').style.display='block';
+    var tb=$('scanBody');tb.innerHTML='';
+    if(r&&r.devices){for(var i=0;i<r.devices.length;i++){
+      var d=r.devices[i];
+      tb.innerHTML+='<tr><td>'+d.id+'</td><td><span class="tag '+(d.type==='dissolved_oxygen'?'tag-do':'tag-pres')+'">'+d.type+'</span></td></tr>';
+    }}
+    if(!r||!r.devices||!r.devices.length)tb.innerHTML='<tr><td colspan="2" class="text-muted">No se encontraron dispositivos</td></tr>';
+    $('btnScan').disabled=false;$('btnScan').textContent='Escanear Bus';
+  }).catch(function(){
+    clearInterval(scanTimer);
+    if(prog){prog.textContent='';prog.style.display='none';}
+    $('btnScan').disabled=false;$('btnScan').textContent='Escanear Bus';
+  });
+}
+
+var _devices=[];
+function fmtInterval(dev){
+  if(dev.read_interval_ms!=null)return dev.read_interval_ms+'ms';
+  var s=dev.read_interval||10;
+  if(s<1)return Math.round(s*1000)+'ms';
+  return s+'s';
+}
+function renderDevices(devs){
+  _devices=devs||[];
+  var tb=$('devicesBody');tb.innerHTML='';
+  for(var i=0;i<_devices.length;i++){
+    var d=_devices[i];
+    tb.innerHTML+='<tr><td>'+d.name+'</td><td>'+d.id+'</td><td><span class="tag '+(d.type==='dissolved_oxygen'?'tag-do':'tag-pres')+'">'+(d.type==='dissolved_oxygen'?'DO':'Presion')+'</span></td><td>'+fmtInterval(d)+'</td><td><span class="tag '+(d.enabled!==false?'tag-ok':'tag-err')+'">'+(d.enabled!==false?'Activo':'Off')+'</span></td><td><button class="btn btn-sm btn-danger" onclick="removeDevice('+i+')">x</button></td></tr>';
+  }
+}
+function addDevice(){
+  var name=$('newDevName').value.replace(/^\s+|\s+$/g,''),id=parseInt($('newDevId').value,10),type=$('newDevType').value;
+  if(!name||isNaN(id)){toast('Completa nombre e ID','err');return;}
+  var interval_ms=parseInt($('newDevIntervalMs').value,10)||1000;
+  if(interval_ms<100)interval_ms=100;
+  _devices.push({name:name,id:id,type:type,enabled:true,read_interval_ms:interval_ms});
+  api('POST','/api/config/modbus',{devices:_devices}).then(function(){renderDevices(_devices);toast('Dispositivo agregado ('+interval_ms+'ms)');$('newDevName').value='';$('newDevId').value='';});
+}
+function removeDevice(i){
+  _devices.splice(i,1);
+  api('POST','/api/config/modbus',{devices:_devices}).then(function(){renderDevices(_devices);toast('Dispositivo eliminado');});
+}
+
+function calOxAuto(){
+  var id=parseInt($('calOxId').value,10),samples=parseInt($('calOxSamples').value,10);
+  $('calOxResult').textContent='Calibrando... ('+samples+' muestras)';
+  api('POST','/api/calibrate/oxygen/auto',{id:id,samples:samples}).then(function(r){
+    $('calOxResult').innerHTML=r.status==='ok'?'K='+r.new_k+' (avg sat='+r.average_sat+'%, '+r.samples+' muestras)':'Error: '+r.message;
+  }).catch(function(e){$('calOxResult').textContent='Error: '+((e&&e.message)?e.message:e);});
+}
+function readOxKB(){
+  api('GET','/api/calibrate/oxygen/kb?id='+$('calOxId').value).then(function(r){
+    if(r.status==='ok'){$('calOxK').value=r.k;$('calOxB').value=r.b;$('calOxResult').textContent='K='+r.k+' B='+r.b;}
+    else{$('calOxResult').textContent='Error: '+(r.message||'sin respuesta');}
+  });
+}
+function writeOxKB(){api('POST','/api/calibrate/oxygen/kb',{id:parseInt($('calOxId').value,10),k:parseFloat($('calOxK').value),b:parseFloat($('calOxB').value)}).then(function(r){$('calOxResult').textContent=r.status==='ok'?'K/B escrito':'Error';});}
+function resetOxKB(){if(!confirm('Resetear K=1, B=0?'))return;api('POST','/api/calibrate/oxygen/reset',{id:parseInt($('calOxId').value,10)}).then(function(){$('calOxK').value=1;$('calOxB').value=0;$('calOxResult').textContent='Reset OK';});}
+function calcPressureK(){
+  var real=parseFloat(prompt('Ingrese la presión real conocida (cm H₂O):'));
+  if(isNaN(real)||real<=0){toast('Valor inválido');return;}
+  var id=parseInt($('calPrId').value,10);
+  api('GET','/api/sensors').then(function(s){
+    var pr=null;
+    for(var k in s){if(s[k].pressure_raw!==undefined){pr=s[k];break;}}
+    if(!pr||!pr.pressure_cmh2o){toast('Sin lectura de presión');return;}
+    var measured=pr.pressure_cmh2o;
+    if(measured<=0){toast('Lectura inválida');return;}
+    var factor=real/measured;
+    if(factor<0.5||factor>2.0){toast('Factor fuera de rango (0.5-2.0): '+factor.toFixed(4));return;}
+    $('corrPFactor').value=factor.toFixed(4);
+    $('calPrResult').innerHTML='Factor K='+factor.toFixed(4)+' (real: '+real+' / medido: '+measured.toFixed(1)+')';
+    toast('Factor calculado: '+factor.toFixed(4)+' — Guarde las correcciones');
+  });
+}
+function calPrZero(){api('POST','/api/calibrate/pressure/zero',{id:parseInt($('calPrId').value,10)}).then(function(r){$('calPrResult').innerHTML=r.status==='ok'?'Offset='+r.offset+' (presion antes: '+r.pressure_before+')':'Error: '+r.message;if(r.offset!==undefined)$('corrPOffset').value=r.offset;});}
+
+function toggleDO(ch,current){api('POST','/api/digital_io/set',{channel:ch,value:current?0:1}).then(function(){loadDIO();});}
+
+function loadCrashLog(){
+  api('GET','/api/crash_log').then(function(r){
+    var box=$('crashLogBox');
+    if(!r||!r.crashes||!r.crashes.length){box.textContent='Sin errores registrados';return;}
+    var html='';
+    for(var i=0;i<r.crashes.length;i++){html+='<div class="log-entry">'+r.crashes[i].reason+' (uptime: '+fmtUp(r.crashes[i].uptime_s)+')</div>';}
+    box.innerHTML=html;
+  }).catch(function(){});
+}
+function clearCrashLog(){api('POST','/api/crash_log/clear').then(function(){$('crashLogBox').textContent='Limpiado';toast('Crash log limpiado');});}
+
+function fmtUp(s){if(!s)return'--';var d=Math.floor(s/86400),h=Math.floor(s%86400/3600),m=Math.floor(s%3600/60);return(d?d+'d ':'')+(h?h+'h ':'')+(m?m+'m':'0m');}
+function fmtBytes(b){if(!b)return'0KB';return b>1048576?(b/1048576).toFixed(1)+'MB':(b/1024).toFixed(0)+'KB';}
+function toast(msg,type){var d=document.createElement('div');d.style.cssText='position:fixed;bottom:1rem;left:50%;transform:translateX(-50%);padding:.6rem 1.2rem;background:'+(type==='err'?'var(--err)':'var(--ok)')+';color:#fff;border-radius:var(--radius);font-size:.85rem;z-index:99';d.textContent=msg;document.body.appendChild(d);setTimeout(function(){if(d.parentNode)d.parentNode.removeChild(d);},3000);}
+
+function startRefresh(){if(_refreshTimer)clearInterval(_refreshTimer);_refreshTimer=setInterval(function(){loadStatus();loadSensors();},10000);}
+
+// Enter key on login
+if($('loginPass')){$('loginPass').onkeydown=function(e){e=e||window.event;if((e.keyCode||e.which)===13){doLogin();return false;}};}
+
+function readSensorSN(){
+  var id=parseInt($('sensorIdCurrent').value,10);
+  $('sensorSNResult').textContent='Leyendo SN...';
+  api('GET','/api/sensor/sn?id='+id).then(function(r){
+    $('sensorSNResult').textContent=r.status==='ok'?'SN: '+(r.sn||'sin dato'):'Error: '+(r.message||r.status);
+  }).catch(function(e){$('sensorSNResult').textContent='Error: '+((e&&e.message)?e.message:e);});
+}
+function changeModbusId(){
+  var from=parseInt($('changeIdFrom').value,10),to=parseInt($('changeIdTo').value,10),stype=$('changeIdType').value;
+  if(isNaN(from)||isNaN(to)){toast('Completa los campos ID Actual e ID Nuevo','err');return;}
+  if(from===to){toast('El ID nuevo debe ser diferente al actual','err');return;}
+  if(from<0||from>247||to<1||to>247){toast('IDs fuera de rango (origen 0-247, destino 1-247)','err');return;}
+  if(!confirm('Cambiar ID '+from+' a '+to+' ('+stype+')?'))return;
+  $('changeIdResult').textContent='Cambiando...';
+  api('POST','/api/modbus/change_id',{current_id:from,new_id:to,sensor_type:stype}).then(function(r){
+    $('changeIdResult').textContent=r.status==='ok'?'ID cambiado exitosamente':'Error: '+(r.message||r.status);
+    if(r.status==='ok'){
+      toast('ID cambiado de '+from+' a '+to);
+      for(var i=0;i<_devices.length;i++){if(_devices[i].id===from){_devices[i].id=to;break;}}
+      api('POST','/api/config/modbus',{devices:_devices}).then(function(){renderDevices(_devices);});
+    }
+  }).catch(function(e){$('changeIdResult').textContent='Error: '+((e&&e.message)?e.message:e);});
+}
+function readPressureCurrent(){
+  var id=parseInt($('calPrId').value,10);
+  $('calPrResult').textContent='Leyendo sensor...';
+  api('GET','/api/sensors').then(function(sensors){
+    var found=false;
+    var keys=Object.keys(sensors);
+    for(var i=0;i<keys.length;i++){
+      var r=sensors[keys[i]];
+      if(r.pressure_bar!=null){
+        var cmh2o=r.pressure_bar*1019.716;
+        $('calPrSensorVal').value=cmh2o.toFixed(1);
+        $('calPrResult').textContent='Lectura: '+cmh2o.toFixed(1)+' cm H\u2082O ('+keys[i]+')';
+        found=true;break;
+      }
+    }
+    if(!found)$('calPrResult').textContent='No se encontr\u00F3 sensor de presi\u00F3n activo';
+  }).catch(function(e){$('calPrResult').textContent='Error: '+((e&&e.message)?e.message:e);});
+}
+
+// Auto-check token on load
+if(TOKEN){api('GET','/api/status').then(function(){showApp();startRefresh();}).catch(function(){showLogin();});}
+</script>
+</body>
+</html>

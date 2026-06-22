@@ -1,0 +1,330 @@
+\documentclass[10pt,a4paper,landscape]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[spanish,es-noindentfirst]{babel}
+\usepackage{lmodern}
+\usepackage[sc]{mathpazo}
+\usepackage[scaled=0.92]{beramono}
+\usepackage{microtype}
+\usepackage[a4paper,margin=1.2cm,landscape]{geometry}
+\usepackage{parskip}
+\usepackage{amssymb}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{positioning, shapes.geometric, shapes.symbols,
+                arrows.meta, fit, backgrounds, calc, shadows.blur,
+                decorations.pathreplacing, patterns}
+
+% ---------- Paleta coherente con resumen ----------
+\definecolor{primary}{HTML}{0B4F6C}     % azul principal
+\definecolor{accent}{HTML}{F59E0B}      % ambar (placa A2)
+\definecolor{hwcol}{HTML}{B91C1C}       % rojo - hardware
+\definecolor{rtcol}{HTML}{047857}       % verde - runtime
+\definecolor{svcol}{HTML}{0B4F6C}       % azul - servicios
+\definecolor{lgcol}{HTML}{6D28D9}       % morado - logica
+\definecolor{excol}{HTML}{374151}       % gris oscuro - externos
+\definecolor{bg}{HTML}{FAFAFA}
+\definecolor{rulecol}{HTML}{D4D4D8}
+
+% ---------- Estilos TikZ globales ----------
+\tikzset{
+  layer/.style={
+    rectangle, rounded corners=6pt, draw=#1!60, line width=0.6pt,
+    fill=#1!6, inner xsep=14pt, inner ysep=10pt,
+  },
+  layerlabel/.style={
+    font=\bfseries\small, text=#1!70!black, anchor=north west,
+  },
+  mod/.style={
+    rectangle, rounded corners=3pt, draw=#1!70, fill=white,
+    drop shadow={opacity=0.12, shadow xshift=0.5pt, shadow yshift=-0.5pt},
+    font=\footnotesize\ttfamily, text=#1!40!black,
+    minimum width=2.3cm, minimum height=0.75cm, align=center,
+  },
+  ext/.style={
+    rectangle, rounded corners=2pt, draw=excol!70, fill=excol!8,
+    font=\footnotesize\bfseries, text=excol, align=center,
+    minimum width=2.4cm, minimum height=0.9cm,
+  },
+  flow/.style={-{Latex[length=2mm, width=1.6mm]}, line width=0.6pt, color=#1!70!black},
+  biflow/.style={{Latex[length=2mm]}-{Latex[length=2mm]}, line width=0.6pt, color=#1!70!black},
+  tick/.style={font=\scriptsize\ttfamily, text=primary!80!black},
+  eventbox/.style={
+    rectangle, rounded corners=2pt, draw=#1!70, fill=#1!12,
+    font=\scriptsize\ttfamily, text=#1!30!black,
+    minimum height=0.65cm, align=center, inner xsep=4pt,
+  },
+  title/.style={
+    font=\Large\bfseries, text=primary,
+  },
+  subtitle/.style={
+    font=\small\itshape, text=primary!70!black,
+  },
+  note/.style={
+    font=\scriptsize, text=excol!80!black, align=left,
+  },
+}
+
+\pagestyle{empty}
+\pagecolor{white}
+
+\begin{document}
+
+% ==========================================================
+% PAGINA 1: VISTA ARQUITECTONICA POR CAPAS
+% ==========================================================
+\begin{tikzpicture}[node distance=0.7cm]
+
+\node[title] (t1) at (0,0.5) {Vista arquitectonica - hueihue / OmniData v10.0};
+\node[subtitle, below=0pt of t1] {De hardware a cliente externo: como se apilan las capas del firmware};
+
+% ---------- EXTERNOS: uno por modulo de servicio que recibe conexion ----------
+% Se alinean verticalmente con sus destinos para que las flechas caigan
+% rectas (sin atravesar otros modulos).
+\node[layerlabel=excol] at (-12.8,-1.25) {AGENTES EXTERNOS};
+
+\node[ext] (browser) at (-9.0,-2.5) {Navegador\\web};
+\node[ext] (broker)  at (-3.0,-2.5) {Broker\\MQTT};
+\node[ext] (rs485)   at ( 3.0,-2.5) {Sensores\\RS485 / Modbus};
+\node[ext] (diodev)  at ( 9.0,-2.5) {Reles, DI, 1-Wire,\\I2C};
+
+% ---------- CAPA SERVICIOS (dos filas) ----------
+\begin{scope}[on background layer]
+\node[layer=svcol, fit={(-12.8,-5.8) (12.8,-3.4)}] (servlayer) {};
+\end{scope}
+\node[layerlabel=svcol] at (-12.8,-3.15) {SERVICIOS asyncio};
+
+% Fila A: modulos con contacto externo (alineados con los externos)
+\node[mod=svcol] (webserver) at (-9.0,-3.85) {webserver.py};
+\node[mod=svcol] (mqttc)     at (-3.0,-3.85) {mqtt\_client.py};
+\node[mod=svcol] (modreader) at ( 3.0,-3.85) {modbus\_reader.py};
+\node[mod=svcol] (dio)       at ( 9.0,-3.85) {dio.py};
+
+% Fila B: modulos de soporte (sin flecha externa)
+\node[mod=svcol] (auth)      at (-11.0,-5.25) {auth.py};
+\node[mod=svcol] (dnssrv)    at ( -7.5,-5.25) {dns\_server.py};
+\node[mod=svcol] (netmgr)    at ( -3.5,-5.25) {network\_manager.py};
+\node[mod=svcol] (modmaster) at (  1.0,-5.25) {modbus\_master.py};
+\node[mod=svcol] (memmon)    at (  5.5,-5.25) {mem\_monitor.py};
+
+% ---------- CAPA LOGICA ----------
+\begin{scope}[on background layer]
+\node[layer=lgcol, fit={(-12.8,-7.7) (12.8,-6.1)}] (logiclayer) {};
+\end{scope}
+\node[layerlabel=lgcol] at (-12.8,-5.85) {LOGICA DE APLICACION};
+
+\node[mod=lgcol] (main)     at (-9.5,-6.9) {main.py\\(orquestador)};
+\node[mod=lgcol] (deltap)   at (-5.5,-6.9) {delta\_publisher.py};
+\node[mod=lgcol] (cfgstore) at (-1.8,-6.9) {config\_store.py};
+\node[mod=lgcol] (cfg)      at ( 1.6,-6.9) {config.py};
+\node[mod=lgcol] (mqttcmd)  at ( 5.2,-6.9) {mqtt\_commands.py};
+\node[mod=lgcol] (index)    at ( 9.5,-6.9) {index.html\\(UI, 33\,KB)};
+
+% ---------- CAPA RUNTIME ----------
+\begin{scope}[on background layer]
+\node[layer=rtcol, fit={(-12.8,-9.6) (12.8,-8.0)}] (rtlayer) {};
+\end{scope}
+\node[layerlabel=rtcol] at (-12.8,-7.75) {RUNTIME};
+
+\node[mod=rtcol] (boot)    at (-9.5,-8.8) {boot.py};
+\node[mod=rtcol] (upython) at (-5.8,-8.8) {MicroPython};
+\node[mod=rtcol] (asyncio) at (-2.2,-8.8) {uasyncio};
+\node[mod=rtcol] (umqtt)   at ( 1.6,-8.8) {lib/umqtt\\(patch 3s)};
+\node[mod=rtcol] (wdt)     at ( 5.5,-8.8) {WDT 120\,s};
+\node[mod=rtcol] (gc)      at ( 9.5,-8.8) {gc + threshold};
+
+% ---------- CAPA HARDWARE ----------
+\begin{scope}[on background layer]
+\node[layer=hwcol, fit={(-12.8,-11.5) (12.8,-9.9)}] (hwlayer) {};
+\end{scope}
+\node[layerlabel=hwcol] at (-12.8,-9.65) {HARDWARE - KC868-A2 v2.5 (ESP32 WROOM-32E)};
+
+\node[mod=hwcol] (esp32) at (-10.0,-10.7) {ESP32\\WROOM-32E};
+\node[mod=hwcol] (eth)   at ( -6.7,-10.7) {LAN8720\\RMII ETH};
+\node[mod=hwcol] (uart)  at ( -3.3,-10.7) {UART2 RS485\\TX=32 RX=35};
+\node[mod=hwcol] (gpio)  at (  0.0,-10.7) {GPIO\\DI/Relay};
+\node[mod=hwcol] (i2c)   at (  3.2,-10.7) {I2C\\SDA=4 SCL=16};
+\node[mod=hwcol] (ow)    at (  6.5,-10.7) {1-Wire\\33, 14};
+\node[mod=hwcol] (wifi)  at (  9.8,-10.7) {WiFi AP\\fallback};
+
+% ---------- Flujos externos -> servicios (rectos, verticales) ----------
+\draw[biflow=svcol] (browser.south)  -- (webserver.north);
+\draw[biflow=svcol] (broker.south)   -- (mqttc.north);
+\draw[flow=svcol]   (rs485.south)    -- (modreader.north);
+\draw[biflow=svcol] (diodev.south)   -- (dio.north);
+
+% ---------- Leyenda (fuera del area de flechas) ----------
+\node[note, anchor=north west] at (11.2,-1.3) {%
+\begin{tabular}{@{}l@{}}
+\textcolor{svcol}{$\blacksquare$} Servicios I/O\\
+\textcolor{lgcol}{$\blacksquare$} Logica / estado\\
+\textcolor{rtcol}{$\blacksquare$} Runtime\\
+\textcolor{hwcol}{$\blacksquare$} Hardware\\
+\end{tabular}
+};
+
+\end{tikzpicture}
+
+\vspace{0.4cm}
+\centerline{\color{primary!70!black}\scriptsize Pagina 1/3 - Arquitectura por capas}
+\newpage
+
+% ==========================================================
+% PAGINA 2: LOOP PRINCIPAL (timing)
+% ==========================================================
+\begin{tikzpicture}
+
+\node[title] at (0,0.5) {Loop principal asyncio - timing y prioridades};
+\node[subtitle] at (0,-0.1) {Lo que ocurre dentro de \texttt{main.py::run()} en cada iteracion};
+
+% ---------- Nucleo del loop ----------
+\node[
+  rectangle, rounded corners=10pt, draw=primary, line width=1pt,
+  fill=primary!8, minimum width=4.5cm, minimum height=2.2cm,
+  align=center, font=\bfseries
+] (core) at (0,-4.5) {while True:\\ await asyncio.sleep\_ms(20)};
+
+% ---------- Eventos temporizados alrededor ----------
+\node[eventbox=hwcol]  (wdtfeed)  at ( 0, -1.5) {WDT.feed()\\cada 10\,s};
+\node[eventbox=svcol]  (dnspoll)  at ( 6.5, -2.5) {dns\_server.poll()\\cada 100\,ms};
+\node[eventbox=svcol]  (modread)  at ( 7.5, -4.5) {modbus\_reader.read\_all()\\cada 200\,ms};
+\node[eventbox=lgcol]  (deltapub) at ( 6.5, -6.5) {delta\_publisher\\publish\_readings};
+\node[eventbox=svcol]  (mqttrc)   at ( 0, -7.5) {mqtt\_client.connect()\\cada 30\,s (max 3\,s)};
+\node[eventbox=lgcol]  (statpub)  at (-6.5, -6.5) {publish\_status\\cada 60\,s};
+\node[eventbox=lgcol]  (memchk)   at (-7.5, -4.5) {mem\_monitor.check()\\cada tick};
+\node[eventbox=svcol]  (webyield) at (-6.5, -2.5) {webserver gana CPU\\(sleep\_ms 20)};
+
+% Flechas desde core
+\foreach \n in {wdtfeed, dnspoll, modread, deltapub, mqttrc, statpub, memchk, webyield} {
+  \draw[flow=primary] (core) -- (\n);
+}
+
+% Flecha logica: read -> publish
+\draw[flow=lgcol, dashed] (modread) -- (deltapub) node[midway, right, font=\scriptsize, text=lgcol]{readings dict};
+
+% ---------- Bloque de init previo ----------
+\node[
+  rectangle, rounded corners=4pt, draw=rtcol!70, fill=rtcol!8,
+  minimum width=26cm, minimum height=1.6cm, inner sep=8pt,
+  font=\footnotesize
+] (init) at (0, -9.5) {\begin{minipage}{25.6cm}
+\begin{tabular}{@{}l@{\hspace{1em}}l@{\hspace{1em}}l@{\hspace{1em}}l@{\hspace{1em}}l@{}}
+\textbf{\color{rtcol}INIT} & 1.\ \texttt{boot.py} & 2.\ \texttt{gc.threshold()} & 3.\ \texttt{network\_manager.init\_ethernet()} & 4.\ \texttt{init\_ap()} \\
+ & 5.\ \texttt{WDT(120000)} & 6.\ \texttt{webserver.start\_async(80)} & 7.\ \texttt{sleep 20s} (feed WDT cada 5s) & 8.\ \texttt{modbus\_master.init()} \\
+ & 9.\ \texttt{dns\_server.start()} & 10.\ \texttt{dio.init()} & 11.\ \texttt{mqtt\_client.connect()} (max 3s) & 12.\ entra al loop \\
+\end{tabular}
+\end{minipage}};
+
+% ---------- Notas laterales ----------
+\node[note, anchor=north west] at (-13, -1.2) {%
+\textbf{\color{primary}Regla de oro:}\\
+el WDT hardware (120\,s) se\\
+alimenta cada 10\,s pase lo\\
+que pase. Si bloqueas mas de\\
+120\,s \textrightarrow{} reboot automatico.
+};
+
+\node[note, anchor=north east] at (13, -1.2) {%
+\textbf{\color{accent!70!black}Hotfix 19:}\\
+\texttt{socket\_timeout=3s} en umqtt\\
+y \texttt{await sleep\_ms(20)} al final\\
+del loop \textrightarrow{} el webserver nunca\\
+queda sin CPU aunque el broker\\
+MQTT se caiga.
+};
+
+\end{tikzpicture}
+
+\vspace{0.3cm}
+\centerline{\color{primary!70!black}\scriptsize Pagina 2/3 - Loop principal y temporizacion}
+\newpage
+
+% ==========================================================
+% PAGINA 3: FLUJO DE DATOS sensor -> broker + topic tree
+% ==========================================================
+\begin{tikzpicture}[node distance=1.4cm]
+
+\node[title] at (0,0.5) {Flujo de datos sensor \textrightarrow{} broker MQTT};
+\node[subtitle] at (0,-0.1) {Cadena completa de lectura, filtrado por delta y publicacion jerarquica};
+
+% ---------- Cadena en dos filas para que las etiquetas no se solapen ----------
+% Fila 1: captacion del dato
+\node[ext,  minimum width=2.6cm, minimum height=1.0cm]               (sensor)  at (-11.8,-2.3) {Sensor RS485\\Modbus RTU};
+\node[mod=hwcol, minimum width=2.6cm, minimum height=1.0cm, right=1.6cm of sensor]  (uart2)   {UART2\\9600 8N1};
+\node[mod=svcol, minimum width=2.8cm, minimum height=1.0cm, right=1.6cm of uart2]   (mreader) {modbus\_reader\\read\_all()};
+\node[mod=lgcol, minimum width=2.9cm, minimum height=1.0cm, right=1.6cm of mreader] (dpub)    {delta\_publisher\\(umbral)};
+
+\draw[flow=primary] (sensor.east)  -- node[above=1pt, font=\scriptsize]{RTU frame}       (uart2.west);
+\draw[flow=primary] (uart2.east)   -- node[above=1pt, font=\scriptsize]{registers}       (mreader.west);
+\draw[flow=primary] (mreader.east) -- node[above=1pt, font=\scriptsize]{dict (readings)} (dpub.west);
+
+% Fila 2: publicacion al broker
+\node[mod=svcol, minimum width=2.8cm, minimum height=1.0cm] (mqttc2)  at ( 8.8,-4.3) {mqtt\_client\\publish()};
+\node[mod=rtcol, minimum width=2.8cm, minimum height=1.0cm, left=1.6cm of mqttc2]  (umqtt2)  {umqtt.simple\\(3\,s timeout)};
+\node[mod=hwcol, minimum width=2.6cm, minimum height=1.0cm, left=1.6cm of umqtt2]  (ethphy)  {LAN8720\\TCP/IP};
+\node[ext,  minimum width=2.8cm, minimum height=1.0cm,       left=1.6cm of ethphy]  (brk2)    {Broker MQTT\\externo};
+
+\draw[flow=primary] (mqttc2.west) -- (umqtt2.east);
+\draw[flow=primary] (umqtt2.west) -- (ethphy.east);
+\draw[flow=primary] (ethphy.west) -- node[above=1pt, font=\scriptsize]{TCP} (brk2.east);
+
+% Bend dpub -> mqttc2: L-shape que evita todas las cajas
+\draw[flow=primary]
+  (dpub.east) -| (mqttc2.north)
+  node[pos=0.35, above=2pt, font=\scriptsize]{\textbf{si $\Delta > $ umbral}};
+
+% ---------- Tabla umbrales ----------
+\node[
+  rectangle, rounded corners=4pt, draw=accent!70, fill=accent!6,
+  minimum width=13cm, minimum height=3.3cm, inner sep=10pt,
+  anchor=north west,
+] at (-13, -5.2) {\begin{minipage}{12.6cm}
+\textbf{\color{accent!70!black}Umbrales delta (hotfix 20)}\\[0.3em]
+\begin{tabular}{@{}lrrl@{}}
+\textbf{Sensor} & \textbf{Antes} & \textbf{Ahora} & \textbf{Impacto} \\
+\hline
+DO          & 0.005 & \textbf{0.05} & evita STRESS por ruido \\
+Temperatura & 0.1   & \textbf{0.3}  & idem \\
+Saturacion  & 0.1   & \textbf{0.5}  & idem \\
+Presion     & 0.005 & \textbf{0.02} & idem \\
+\end{tabular}\\[0.3em]
+{\scriptsize\itshape Si ningun sensor supera su umbral: modo PASSIVE (2000\,ms). Si alguno sobrepasa: modo STRESS (500\,ms).}
+\end{minipage}};
+
+% ---------- Arbol de topic ----------
+\node[
+  rectangle, rounded corners=4pt, draw=primary!70, fill=primary!5,
+  minimum width=13cm, minimum height=5.5cm, inner sep=10pt,
+  anchor=north west,
+] at (0.5, -5.2) {\begin{minipage}{12.6cm}
+\textbf{\color{primary}Topic MQTT jerarquico}\\[0.3em]
+{\ttfamily\footnotesize \{cliente\}/\{centro\}/\{proveedor\}/\{sistema\}/\{device\_id\}/\{sensor\}}\\[0.5em]
+{\footnotesize Ejemplo:}\\
+{\ttfamily\footnotesize\color{primary!80!black}omnidata/chile-sur/acuimar/salmon-01/ESP32\_a4cf12/DO}\\[0.4em]
+{\footnotesize Topics especiales:}\\[0.2em]
+\begin{tabular}{@{}ll@{}}
+{\ttfamily\footnotesize .../\{device\_id\}/command}    & comandos remotos \textrightarrow{} \texttt{mqtt\_commands.on\_message} \\
+{\ttfamily\footnotesize .../\{device\_id\}/status}     & estado cada 60\,s \\
+{\ttfamily\footnotesize .../\{device\_id\}/\{sensor\}} & valor con politica delta \\
+\end{tabular}
+\end{minipage}};
+
+% ---------- Caja comandos remotos ----------
+\node[
+  rectangle, rounded corners=4pt, draw=lgcol!70, fill=lgcol!6,
+  minimum width=27cm, minimum height=2.2cm, inner sep=10pt,
+  anchor=north west,
+] at (-13, -11.3) {\begin{minipage}{26.6cm}
+\textbf{\color{lgcol}Comandos remotos (downlink)} \hfill {\scriptsize\itshape Suscripcion en \texttt{main.py} al conectar}\\[0.3em]
+Broker \textrightarrow{} \texttt{mqtt\_client.subscribe(.../command)} \textrightarrow{}
+\texttt{mqtt\_commands.on\_message(topic, payload)} \textrightarrow{}
+accion (configurar DO, activar rele, recargar config, reboot, etc.)
+\end{minipage}};
+
+\end{tikzpicture}
+
+\vspace{0.2cm}
+\centerline{\color{primary!70!black}\scriptsize Pagina 3/3 - Flujo de datos y topic MQTT}
+
+\end{document}
