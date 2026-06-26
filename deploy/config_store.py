@@ -12,7 +12,7 @@ _DEFAULTS = {
         "topic_prefix": "omnidata", "publish_interval_ms": 10000,
         "passive_interval_ms": 2000, "stress_interval_ms": 500
     },
-    "modbus": {"baudrate": 9600, "timeout_ms": 500, "read_gap_ms": 200, "devices": []},
+    "modbus": {"baudrate": 9600, "timeout_ms": 500, "read_gap_ms": 50, "devices": []},
     "correction": {"salinity_ppt": 0.0, "pressure_factor": 1.0, "pressure_offset": 0.0, "pressure_min": 0.0, "pressure_max": 6.0},
     "watchdog": {"eth_timeout": 60, "mqtt_timeout": 120, "wdt_timeout": 120},
     "calibration": {},

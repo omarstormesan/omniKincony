@@ -333,11 +333,30 @@ def _handle_save_network(w, q, b):
 
 def _handle_save_mqtt(w, q, b):
     data = _json_loads(b)
+    cage = data.get("mqtt_cage")
+    if cage is not None:
+        try:
+            cage = int(cage)
+        except (TypeError, ValueError):
+            cage = 0
+        if not (101 <= cage <= 499):
+            _json_resp(w, {"status": "error", "message": "cage_id debe ser un numero entre 101 y 499"})
+            return
+        data["mqtt_cage"] = cage
     config_store.set_section("mqtt", data)
     _json_resp(w, {"status": "ok"})
 
 def _handle_save_modbus(w, q, b):
     data = _json_loads(b)
+    for dev in data.get("devices", []):
+        did = dev.get("id")
+        try:
+            did = int(did)
+        except (TypeError, ValueError):
+            did = 0
+        if not (1 <= did <= 247):
+            _json_resp(w, {"status": "error", "message": "ID inválido: {}. Rango 1-247.".format(dev.get("id"))})
+            return
     config_store.set_section("modbus", data)
     _json_resp(w, {"status": "ok"})
 
@@ -378,7 +397,7 @@ def _handle_modbus_scan(w, q, b):
 def _handle_modbus_detect(w, q, b):
     try:
         import modbus_reader
-        devices = modbus_reader.scan_bus(0, 16)
+        devices = modbus_reader.scan_bus(1, 16)
         ids = [d["id"] for d in devices]
         _json_resp(w, {"mode": "detect", "ids": ids})
     except Exception as e:
@@ -393,6 +412,11 @@ def _handle_modbus_change_id(w, q, b):
         if not (0 <= current_id <= 247) or not (1 <= new_id <= 247):
             _json_resp(w, {"status": "error", "message": "ID fuera de rango (origen 0-247, destino 1-247)"})
             return
+        devices = config_store.get_section("modbus").get("devices", [])
+        for dev in devices:
+            if dev.get("id") == new_id:
+                _json_resp(w, {"status": "error", "message": "ID {} ya en uso por '{}'".format(new_id, dev.get("name", "?"))})
+                return
         uart = __import__("modbus_master").get_uart()
         stype = data.get("sensor_type", "dissolved_oxygen")
         ok = modbus_reader.change_slave_id(uart, current_id, new_id, stype)

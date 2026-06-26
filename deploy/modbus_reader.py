@@ -1,6 +1,10 @@
 # OmniData v10.0 — modbus_reader.py — Sensor reading via Modbus RTU
 import struct, time, gc
 import config_store, modbus_master
+try:
+    import uasyncio as asyncio
+except ImportError:
+    import asyncio
 
 def _crc16(data):
     crc = 0xFFFF
@@ -37,6 +41,36 @@ def _read_registers(uart, slave_id, reg, count, timeout_ms=500):
             if len(buf) >= expected:
                 break
         time.sleep_ms(10)
+
+    if len(buf) < expected:
+        return None
+    payload = buf[:expected - 2]
+    crc_recv = struct.unpack("<H", buf[expected - 2:expected])[0]
+    if _crc16(payload) != crc_recv:
+        return None
+    byte_count = buf[2]
+    data = buf[3:3 + byte_count]
+    return data
+
+async def _read_registers_async(uart, slave_id, reg, count, timeout_ms=500):
+    """Non-blocking version: yields to asyncio while waiting for RS-485 response."""
+    if not uart:
+        return None
+    while uart.any():
+        uart.read(uart.any())
+    req = _build_request(slave_id, 0x03, reg, count)
+    uart.write(req)
+    await asyncio.sleep_ms(50)
+
+    expected = 5 + count * 2
+    start = time.ticks_ms()
+    buf = b""
+    while time.ticks_diff(time.ticks_ms(), start) < timeout_ms:
+        if uart.any():
+            buf += uart.read(uart.any())
+            if len(buf) >= expected:
+                break
+        await asyncio.sleep_ms(5)
 
     if len(buf) < expected:
         return None
@@ -140,56 +174,36 @@ def _set_device_cal(slave_id, k, b=0.0):
     cal[key] = {"k": round(k, 6), "b": round(b, 6)}
     config_store.set_section("calibration", cal)
 
-def read_oxygen(uart, slave_id, correction=None):
-    """Read DO sensor: temp, saturation, DO mg/L from registers 0x2000+.
-    
-    K factor is applied IN FIRMWARE (not in sensor) to saturation only.
-    DO mg/L is recalculated from corrected saturation using solubility table.
-    This avoids the sensor multiplying K into DO raw value.
-    """
-    data = _read_registers(uart, slave_id, 0x2000, 6)
-    if not data:
-        return {"status": "error", "message": "no response"}
+def _process_oxygen(data, slave_id, correction=None, label=None):
+    """Pure data processing for DO sensor — no I/O."""
     temp = _float32_dcba(data, 0)
     sat_raw = _float32_dcba(data, 4)
-    # Sensor returns saturation as fraction (0-1), convert to percentage
     if sat_raw is not None and sat_raw < 2.0:
         sat_raw = sat_raw * 100.0
     do_raw = _float32_dcba(data, 8)
     if temp is None or sat_raw is None or do_raw is None:
         return {"status": "error", "message": "parse error"}
 
-    # Get per-device calibration factor stored in ESP32 flash
     dev_cal = _get_device_cal(slave_id)
     k = dev_cal.get("k", 1.0)
     b = dev_cal.get("b", 0.0)
 
-    # Apply K to saturation only
-    sat_corrected = sat_raw * k + b
-
-    # Clamp saturation to physical limits
-    sat_corrected = _clamp(sat_corrected, 0.0, 100.0)
-
-    # Calculate DO mg/L from corrected saturation and temperature
-    # DO_mg_l = (saturation / 100) * DO_at_100%_saturation(temp)
+    sat_corrected = _clamp(sat_raw * k + b, 0.0, 100.0)
     temp_clamped = _clamp(temp, -40.0, 60.0)
     do_max = _do_at_saturation(temp_clamped)
-    do_mg_l = (sat_corrected / 100.0) * do_max
+    do_mg_l = _clamp((sat_corrected / 100.0) * do_max, 0.0, 20.0)
 
-    # Clamp DO to physical limits
-    do_mg_l = _clamp(do_mg_l, 0.0, 20.0)
+    result = {}
+    if label is not None:
+        result["sensor"] = label
+    result["status"] = "ok"
+    result["temperature"] = round(temp_clamped, 2)
+    result["saturation"] = round(sat_corrected, 2)
+    result["do_mg_l"] = round(do_mg_l, 3)
+    result["do_raw"] = round(do_raw, 3)
+    result["sat_raw"] = round(sat_raw, 2)
+    result["cal_k"] = round(k, 6)
 
-    result = {
-        "status": "ok",
-        "temperature": round(temp_clamped, 2),
-        "saturation": round(sat_corrected, 2),
-        "do_mg_l": round(do_mg_l, 3),
-        "do_raw": round(do_raw, 3),
-        "sat_raw": round(sat_raw, 2),
-        "cal_k": round(k, 6),
-    }
-
-    # Apply salinity correction to primary values
     sal = 0.0
     if correction:
         sal = correction.get("salinity_ppt", 0.0)
@@ -201,11 +215,29 @@ def read_oxygen(uart, slave_id, correction=None):
         result["salinity_factor"] = round(sal_factor, 4)
     return result
 
-def read_pressure(uart, slave_id, correction=None):
-    """Read pressure sensor from register 0x0016 (float32 ABCD)."""
+def read_oxygen(uart, slave_id, correction=None, label=None):
+    """Read DO sensor (blocking). Used by webserver for on-demand reads."""
+    data = _read_registers(uart, slave_id, 0x2000, 6)
+    if not data:
+        return {"status": "error", "message": "no response"}
+    return _process_oxygen(data, slave_id, correction, label)
+
+async def read_oxygen_async(uart, slave_id, correction=None, label=None):
+    """Non-blocking DO sensor read. Use from main loop / asyncio context."""
+    data = await _read_registers_async(uart, slave_id, 0x2000, 6)
+    if not data:
+        return {"status": "error", "message": "no response"}
+    return _process_oxygen(data, slave_id, correction, label)
+
+def read_pressure(uart, slave_id, correction=None, label=None):
+    """Read pressure sensor (blocking). Used by webserver for on-demand reads."""
     data = _read_registers(uart, slave_id, 0x0016, 2)
     if not data:
         return {"status": "error", "message": "no response"}
+    return _process_pressure(data, slave_id, correction, label)
+
+def _process_pressure(data, slave_id, correction=None, label=None):
+    """Pure data processing for pressure sensor — no I/O."""
     pressure = _float32_abcd(data, 0)
     if pressure is None:
         return {"status": "error", "message": "parse error"}
@@ -216,17 +248,24 @@ def read_pressure(uart, slave_id, correction=None):
         factor = correction.get("pressure_factor", 1.0)
         offset = correction.get("pressure_offset", 0.0)
 
-    p_bar = pressure * factor + offset
-    p_bar = _clamp(p_bar, 0.0, 10.0)
+    p_bar = _clamp(pressure * factor + offset, 0.0, 10.0)
 
-    result = {
-        "status": "ok",
-        "pressure_raw": round(pressure, 4),
-        "pressure_bar": round(p_bar, 4),
-        "pressure_psi": round(_clamp(p_bar * 14.5038, 0.0, 145.0), 2),
-        "pressure_cmh2o": round(_clamp(p_bar * 1019.716, 0.0, 10197.0), 1),
-    }
+    result = {}
+    if label is not None:
+        result["sensor"] = label
+    result["status"] = "ok"
+    result["pressure_raw"] = round(pressure, 4)
+    result["pressure_bar"] = round(p_bar, 4)
+    result["pressure_psi"] = round(_clamp(p_bar * 14.5038, 0.0, 145.0), 2)
+    result["pressure_cmh2o"] = round(_clamp(p_bar * 1019.716, 0.0, 10197.0), 1)
     return result
+
+async def read_pressure_async(uart, slave_id, correction=None, label=None):
+    """Non-blocking pressure sensor read. Use from main loop / asyncio context."""
+    data = await _read_registers_async(uart, slave_id, 0x0016, 2)
+    if not data:
+        return {"status": "error", "message": "no response"}
+    return _process_pressure(data, slave_id, correction, label)
 
 def read_all():
     """Read all configured devices, respecting per-device intervals."""
@@ -235,7 +274,7 @@ def read_all():
         return {}
     devices = config_store.get_section("modbus").get("devices", [])
     correction = config_store.get_section("correction")
-    gap_ms = config_store.get_section("modbus").get("read_gap_ms", 200)
+    gap_ms = config_store.get_section("modbus").get("read_gap_ms", 50)
 
     readings = {}
     for dev in devices:
@@ -245,15 +284,48 @@ def read_all():
         dtype = dev.get("type", "dissolved_oxygen")
         sid = dev["id"]
 
+        label = "{}-{}".format(name, sid)
         if dtype == "dissolved_oxygen":
-            readings[name] = read_oxygen(uart, sid, correction)
+            readings[name] = read_oxygen(uart, sid, correction, label=label)
         elif dtype == "pressure":
-            readings[name] = read_pressure(uart, sid, correction)
+            readings[name] = read_pressure(uart, sid, correction, label=label)
         else:
             readings[name] = {"status": "error", "message": "unknown type: " + dtype}
 
         if gap_ms > 0:
             time.sleep_ms(gap_ms)
+    gc.collect()
+    return readings
+
+async def read_all_async():
+    """Non-blocking read_all — yields to asyncio during every I/O wait.
+    Use this from the main loop instead of read_all()."""
+    uart = modbus_master.get_uart()
+    if not uart:
+        return {}
+    devices = config_store.get_section("modbus").get("devices", [])
+    correction = config_store.get_section("correction")
+    gap_ms = config_store.get_section("modbus").get("read_gap_ms", 50)
+
+    readings = {}
+    for dev in devices:
+        if not dev.get("enabled", True):
+            continue
+        name = dev.get("name", "sensor_{}".format(dev["id"]))
+        dtype = dev.get("type", "dissolved_oxygen")
+        sid = dev["id"]
+        label = "{}-{}".format(name, sid)
+
+        if dtype == "dissolved_oxygen":
+            readings[name] = await read_oxygen_async(uart, sid, correction, label=label)
+        elif dtype == "pressure":
+            readings[name] = await read_pressure_async(uart, sid, correction, label=label)
+        else:
+            readings[name] = {"status": "error", "message": "unknown type: " + dtype}
+
+        if gap_ms > 0:
+            await asyncio.sleep_ms(gap_ms)
+
     gc.collect()
     return readings
 
@@ -267,10 +339,12 @@ def read_device(dev, uart=None, correction=None):
         correction = config_store.get_section("correction")
     dtype = dev.get("type", "dissolved_oxygen")
     sid = dev["id"]
+    name = dev.get("name", "sensor_{}".format(sid))
+    label = "{}-{}".format(name, sid)
     if dtype == "dissolved_oxygen":
-        return read_oxygen(uart, sid, correction)
+        return read_oxygen(uart, sid, correction, label=label)
     elif dtype == "pressure":
-        return read_pressure(uart, sid, correction)
+        return read_pressure(uart, sid, correction, label=label)
     return {"status": "error", "message": "unknown type"}
 
 

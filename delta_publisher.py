@@ -65,10 +65,19 @@ def publish_readings(readings, mqtt, device_id, prefix, force_interval_ms=None):
     passive_ms = mqtt_cfg.get("passive_interval_ms", 2000)
     stress_ms = mqtt_cfg.get("stress_interval_ms", 500)
 
+    cage_id = str(mqtt_cfg.get("mqtt_cage", ""))
+
     for name, data in readings.items():
         if data.get("status") != "ok":
             continue
-        topic = "{}/{}/{}".format(prefix, device_id, name)
+        if cage_id:
+            topic = "{}/{}/{}/{}".format(prefix, device_id, cage_id, name)
+            new_data = {"cage": cage_id}
+            for k, v in data.items():
+                new_data[k] = v
+            data = new_data
+        else:
+            topic = "{}/{}/{}".format(prefix, device_id, name)
 
         # Detect significant change (above noise floor)
         changed = False

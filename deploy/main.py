@@ -96,13 +96,15 @@ def main():
             _wdt.feed()
 
         _last_read = time.ticks_ms()
-        _read_interval = 200
+        _read_interval = 2000
         _mqtt_reconnect_last = time.ticks_ms()
         _mqtt_reconnect_interval = 30000
         _status_pub_last = time.ticks_ms()
         _status_pub_interval = 60000
         _wdt_last = time.ticks_ms()
         _dns_last = time.ticks_ms()
+        _eth_check_last = time.ticks_ms()
+        _eth_check_interval = 30000
 
         topic_prefix = "{}/{}/{}/{}".format(
             mqtt_cfg.get("mqtt_cliente", "omnidata"),
@@ -132,7 +134,7 @@ def main():
             if time.ticks_diff(now, _last_read) >= _read_interval:
                 _last_read = now
                 try:
-                    readings = modbus_reader.read_all()
+                    readings = await modbus_reader.read_all_async()
                 except Exception as e:
                     readings = {}
 
@@ -143,8 +145,22 @@ def main():
                         readings, mqtt_client, device_id, topic_prefix
                     )
 
-            # MQTT reconnect (every 30s, max 3s block)
-            if not mqtt_client.is_connected() and mqtt_cfg.get("enabled", False):
+            # ETH link check (every 30s) — detect DHCP expiry and cable disconnects
+            if time.ticks_diff(now, _eth_check_last) >= _eth_check_interval:
+                _eth_check_last = now
+                if _wdt:
+                    _wdt.feed()
+                eth_up = network_manager.check_eth_link()
+                if not eth_up:
+                    if mqtt_client.is_connected():
+                        print("[MAIN] ETH down — dropping MQTT")
+                        mqtt_client.disconnect()
+                    # No forzar retry MQTT sin ETH — broker inalcanzable bloquearia 3s
+                elif not mqtt_client.is_connected() and mqtt_cfg.get("enabled", False):
+                    _mqtt_reconnect_last = now - _mqtt_reconnect_interval  # ETH volvió, forzar retry
+
+            # MQTT reconnect — solo si ETH tiene IP (evita bloqueo 3s cuando broker es inalcanzable)
+            if not mqtt_client.is_connected() and mqtt_cfg.get("enabled", False) and network_manager.eth_ip():
                 if time.ticks_diff(now, _mqtt_reconnect_last) >= _mqtt_reconnect_interval:
                     _mqtt_reconnect_last = now
                     if _wdt:

@@ -193,8 +193,9 @@ padding:.5rem;max-height:300px;overflow-y:auto;font-family:monospace;font-size:.
 <div><label>Centro</label><input id="mqttCentro" value="hueihue" placeholder="ej: hueihue"></div>
 <div><label>Proveedor</label><input id="mqttProveedor" value="omnifish" placeholder="ej: omnifish"></div>
 <div><label>Sistema</label><input id="mqttSistema" value="omnidata" placeholder="ej: omnidata"></div>
+<div><label>Jaula (cage_id)</label><input id="mqttCage" type="number" min="101" max="499" placeholder="101 – 499"></div>
 </div>
-<p style="font-size:11px;color:#888;margin:4px 0">Tópico: <b>{cliente}/{centro}/{proveedor}/{sistema}/{ID}/{sensor}</b><br>Ejemplo: mowi/hueihue/omnifish/omnidata/OMNI-9279CC/OD</p>
+<p style="font-size:11px;color:#888;margin:4px 0">Tópico: <b>{cliente}/{centro}/{proveedor}/{sistema}/{ID}/{cage}/{sensor}</b><br>Ejemplo: mowi/hueihue/omnifish/omnidata/OMNI-9279CC/101/OD</p>
 <div class="grid-2">
 <div><label>Intervalo Pasivo (ms)</label><input id="mqttPassiveInterval" type="number" min="1000" step="100" value="5000"></div>
 <div><label>Intervalo Estrés (ms)</label><input id="mqttStressInterval" type="number" min="200" step="100" value="500"></div>
@@ -481,7 +482,7 @@ function loadConfig(){
       $('mqttPort').value=c.mqtt.port||1883;
       $('mqttUser').value=c.mqtt.user||'';
       $('mqttPass').value=c.mqtt.password||'';
-      $('mqttCliente').value=c.mqtt.mqtt_cliente||'mowi';$('mqttCentro').value=c.mqtt.mqtt_centro||'hueihue';$('mqttProveedor').value=c.mqtt.mqtt_proveedor||'omnifish';$('mqttSistema').value=c.mqtt.mqtt_sistema||'omnidata';
+      $('mqttCliente').value=c.mqtt.mqtt_cliente||'mowi';$('mqttCentro').value=c.mqtt.mqtt_centro||'hueihue';$('mqttProveedor').value=c.mqtt.mqtt_proveedor||'omnifish';$('mqttSistema').value=c.mqtt.mqtt_sistema||'omnidata';$('mqttCage').value=c.mqtt.mqtt_cage||'';
       
       $('mqttPassiveInterval').value=c.mqtt.passive_interval_ms||5000;
       $('mqttStressInterval').value=c.mqtt.stress_interval_ms||500;
@@ -560,7 +561,7 @@ function saveNetwork(){
   });
 }
 function saveAP(){api('POST','/api/config/ap',{enabled:$('apEnabled').checked,ssid:$('apSsid').value,password:$('apPass').value,ip:$('apIp').value}).then(function(){toast('AP guardado');});}
-function saveMqtt(){api('POST','/api/config/mqtt',{enabled:$('mqttEnabled').checked,broker:$('mqttBroker').value,port:parseInt($('mqttPort').value,10),user:$('mqttUser').value,password:$('mqttPass').value,mqtt_cliente:$('mqttCliente').value,mqtt_centro:$('mqttCentro').value,mqtt_proveedor:$('mqttProveedor').value,mqtt_sistema:$('mqttSistema').value,passive_interval_ms:Math.max(1000,parseInt($('mqttPassiveInterval').value,10)||5000),stress_interval_ms:Math.max(200,parseInt($('mqttStressInterval').value,10)||500)}).then(function(){toast('MQTT guardado');});}
+function saveMqtt(){var cage=parseInt($('mqttCage').value,10);if($('mqttCage').value!==''&&(isNaN(cage)||cage<101||cage>499)){toast('cage_id debe ser un número entre 101 y 499','err');return;}api('POST','/api/config/mqtt',{enabled:$('mqttEnabled').checked,broker:$('mqttBroker').value,port:parseInt($('mqttPort').value,10),user:$('mqttUser').value,password:$('mqttPass').value,mqtt_cliente:$('mqttCliente').value,mqtt_centro:$('mqttCentro').value,mqtt_proveedor:$('mqttProveedor').value,mqtt_sistema:$('mqttSistema').value,mqtt_cage:$('mqttCage').value!==''?cage:null,passive_interval_ms:Math.max(1000,parseInt($('mqttPassiveInterval').value,10)||5000),stress_interval_ms:Math.max(200,parseInt($('mqttStressInterval').value,10)||500)}).then(function(){toast('MQTT guardado');});}
 function saveWatchdog(){api('POST','/api/config/watchdog',{eth_timeout:parseInt($('wdEth').value,10),mqtt_timeout:parseInt($('wdMqtt').value,10),wdt_timeout:parseInt($('wdWdt').value,10)}).then(function(){toast('Watchdog guardado');});}
 function saveCorrection(){api('POST','/api/config/correction',{salinity_ppt:parseFloat($('corrSal').value),pressure_factor:parseFloat($('corrPFactor').value),pressure_offset:parseFloat($('corrPOffset').value)}).then(function(){toast('Correcciones guardadas');});}
 function saveDeviceId(){api('POST','/api/config/device_id',{device_id:$('deviceIdInput').value}).then(function(){toast('ID guardado');loadStatus();});}
@@ -611,6 +612,7 @@ function renderDevices(devs){
 function addDevice(){
   var name=$('newDevName').value.replace(/^\s+|\s+$/g,''),id=parseInt($('newDevId').value,10),type=$('newDevType').value;
   if(!name||isNaN(id)){toast('Completa nombre e ID','err');return;}
+  if(id<1||id>247){toast('ID debe estar entre 1 y 247','err');return;}
   var interval_ms=parseInt($('newDevIntervalMs').value,10)||1000;
   if(interval_ms<100)interval_ms=100;
   _devices.push({name:name,id:id,type:type,enabled:true,read_interval_ms:interval_ms});
@@ -689,6 +691,7 @@ function changeModbusId(){
   if(isNaN(from)||isNaN(to)){toast('Completa los campos ID Actual e ID Nuevo','err');return;}
   if(from===to){toast('El ID nuevo debe ser diferente al actual','err');return;}
   if(from<0||from>247||to<1||to>247){toast('IDs fuera de rango (origen 0-247, destino 1-247)','err');return;}
+  for(var i=0;i<_devices.length;i++){if(_devices[i].id===to){toast('ID '+to+' ya en uso por "'+_devices[i].name+'"','err');return;}}
   if(!confirm('Cambiar ID '+from+' a '+to+' ('+stype+')?'))return;
   $('changeIdResult').textContent='Cambiando...';
   api('POST','/api/modbus/change_id',{current_id:from,new_id:to,sensor_type:stype}).then(function(r){

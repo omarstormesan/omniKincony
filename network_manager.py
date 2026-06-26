@@ -6,6 +6,8 @@ _sta = None
 _ap = None
 _eth = None
 _device_mac = ""
+_eth_reinit_fails = 0
+_ETH_REINIT_MAX = 3
 
 def _mac6():
     """Get last 6 hex chars of unique_id for device identification."""
@@ -149,7 +151,7 @@ def init_ap():
 
         # Approach 1: essid + password + authmode (standard)
         try:
-            _ap.config(essid=ssid, password=password, authmode=network.AUTH_WPA2_PSK)
+            _ap.config(essid=ssid, password=password, authmode=network.AUTH_WPA_WPA2_PSK)
             configured = True
             print("AP config: essid+password+authmode OK")
         except Exception as e:
@@ -310,21 +312,27 @@ def is_connected():
 def check_eth_link():
     """Check Ethernet link and attempt reconnect if down.
     Returns True if link is up with valid IP."""
-    global _eth
+    global _eth, _eth_reinit_fails
     if _eth is None:
         return False
     try:
         info = _eth.ifconfig()
         if info[0] != "0.0.0.0":
+            _eth_reinit_fails = 0
             return True
     except:
         pass
 
-    # Link is down — try to reinitialize
-    print("ETH link lost, reinitializing...")
+    # Give up after too many failures — avoids blocking WiFi AP every 30s
+    if _eth_reinit_fails >= _ETH_REINIT_MAX:
+        return False
+
+    # Link is down — try to reinitialize (short wait to not block WiFi)
+    print("ETH link lost, reinitializing... (attempt {}/{})".format(
+        _eth_reinit_fails + 1, _ETH_REINIT_MAX))
     try:
-        _eth.active(False)
-        time.sleep_ms(500)
+        # No llamar active(False) — en hardware sin cable causa errores lwIP MAC filter
+        # que corrompen el stack de red y generan EIO en los sockets WiFi
         _eth.active(True)
         net_cfg = config_store.get_section("network")
         if not net_cfg.get("dhcp", True):
@@ -334,14 +342,17 @@ def check_eth_link():
                 net_cfg.get("gateway", config.DEFAULT_GW),
                 net_cfg.get("dns", config.DEFAULT_DNS),
             ))
-        for _ in range(30):
+        for _ in range(5):
             info = _eth.ifconfig()
             if info[0] != "0.0.0.0":
                 print("ETH recovered:", info)
+                _eth_reinit_fails = 0
                 return True
             time.sleep_ms(200)
-        print("ETH reinit: no IP after 6s")
+        print("ETH reinit: no IP after 1s")
+        _eth_reinit_fails += 1
         return False
     except Exception as e:
         print("ETH reinit err:", e)
+        _eth_reinit_fails += 1
         return False
